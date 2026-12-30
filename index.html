@@ -1226,7 +1226,7 @@ const PRODUCTS = [{"id": 1, "name": "Libreta / Agenda Diseño Kuromi", "code": "
 
 function getProdImgSrc(p) {
   const id = typeof p === "object" ? p.id : p;
-  if (getProdImgSrc(id)) return getProdImgSrc(id);
+  if (PROD_IMGS[String(id)]) return PROD_IMGS[String(id)];
   const item = typeof p === "object" ? p : (PRODUCTS.find(x => x.id === +id) || { cat: "Producto", code: "" });
   const label = (item.cat || "Bella Jho").replace(/[<>&]/g, "");
   const ref = (item.code || "").slice(-6).replace(/[<>&]/g, "");
