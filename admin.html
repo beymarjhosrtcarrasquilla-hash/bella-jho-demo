@@ -1081,12 +1081,13 @@
       let lastActiveIdx = -1;
       for (let i = n - 1; i >= 0; i--) { if (realVals[i] > 0) { lastActiveIdx = i; break; } }
       const pacePerBucket = lastActiveIdx >= 0 ? (sumReal / (lastActiveIdx + 1)) : avgBucket;
+      const projEndTotal = projHistLine[n - 1] || 0;
       const projCount = 2;
       const projFuture = [];
+      const projBaseStep = projEndTotal > 0 ? (projEndTotal / Math.max(1, n)) : pacePerBucket * cycleMult;
       for (let k = 1; k <= projCount; k++) {
-        projFuture.push(Math.max(sumReal, Math.round(sumReal + pacePerBucket * k * 0.75 * cycleMult)));
+        projFuture.push(Math.max(projEndTotal, Math.round(projEndTotal + projBaseStep * k * 0.75)));
       }
-      const projEndTotal = projHistLine[n - 1] || 0;
       const diff = sumReal - projEndTotal;
       const pct = projEndTotal > 0 ? Math.round((diff / projEndTotal) * 100) : 0;
       const diffColor = diff >= 0 ? "#10b981" : "#f59e0b";
