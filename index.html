@@ -22,6 +22,9 @@
     </div>
     <div class="top-actions">
       <a class="pill teal" href="https://wa.me/573188851711" target="_blank" rel="noopener">WA 318 885 17 11</a>
+      <button type="button" class="btn icon" id="share-btn" title="Compartir tienda" aria-label="Compartir página">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+      </button>
       <button type="button" class="btn icon" id="theme-btn" title="Modo oscuro" aria-label="Cambiar tema">🌙</button>
     </div>
   </header>
@@ -32,7 +35,6 @@
       <div class="card" style="margin-bottom:12px;">
         <div style="display:flex;gap:8px;align-items:center;">
           <input id="q-search" class="input" type="search" placeholder="Buscar paletas, bases, rubores, Bioaqua, Karité..." autocomplete="off" />
-          <button type="button" class="btn sm" id="scan-btn" title="Buscar con cámara">📷</button>
         </div>
         <div class="chips" id="cat-chips" style="margin-top:8px;"></div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:11.5px;color:var(--muted);">
@@ -157,23 +159,6 @@
     </div>
   </div>
 
-  <!-- Escáner de cámara -->
-  <div class="modal-bg" id="cam-modal" role="dialog" aria-modal="true">
-    <div class="sheet">
-      <div class="sheet-hd">
-        <h3>📷 Buscar por código</h3>
-        <button type="button" class="x-btn" id="cam-close">&times;</button>
-      </div>
-      <div class="sheet-bd" style="display:flex;flex-direction:column;gap:10px;">
-        <video id="cam-video" autoplay playsinline muted style="width:100%;height:240px;background:#111;border-radius:14px;object-fit:cover;"></video>
-        <div id="cam-msg" style="font-size:12.5px;color:var(--muted);text-align:center;">Apunta al código de barras o escribe el código abajo.</div>
-        <div style="display:flex;gap:8px;">
-          <input id="cam-manual" class="input mono" placeholder="Ej. BJ-011 o 6926681850335" />
-          <button type="button" class="btn primary sm" id="cam-find">Buscar</button>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <div class="toast" id="toast"></div>
 
@@ -687,45 +672,28 @@
       askCustomerAI(v);
     };
 
-    // Camera barcode lookup
-    async function stopCam() {
-      if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
-      $("cam-video").srcObject = null;
-    }
-    $("scan-btn").onclick = async () => {
-      $("cam-modal").classList.add("open");
-      try {
-        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-          camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-          $("cam-video").srcObject = camStream;
-          if ("BarcodeDetector" in window) {
-            const det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "code_128", "qr_code"] });
-            const loop = async () => {
-              if (!camStream) return;
-              try {
-                const codes = await det.detect($("cam-video"));
-                if (codes && codes.length) {
-                  const raw = codes[0].rawValue;
-                  const hit = products.find(p => p.code === raw || p.code.includes(raw));
-                  if (hit) { stopCam(); $("cam-modal").classList.remove("open"); openProd(hit.id); return; }
-                  $("cam-msg").textContent = "Código leído: " + raw + " (sin coincidencia exacta).";
-                }
-              } catch (e) {}
-              setTimeout(loop, 450);
-            };
-            loop();
-          }
-        }
-      } catch (e) {
-        $("cam-msg").textContent = "No se pudo abrir la cámara. Puedes escribir el código abajo.";
+    // Share storefront button
+    $("share-btn").onclick = async () => {
+      const shareUrl = window.location.origin + window.location.pathname;
+      const shareData = {
+        title: "Bellajho Distribuidores — Tienda Online",
+        text: "Mira el catálogo de Bellajho Distribuidores: maquillaje, skincare y accesorios.",
+        url: shareUrl
+      };
+      if (navigator.share) {
+        try { await navigator.share(shareData); return; } catch (e) { if (e && e.name === "AbortError") return; }
       }
-    };
-    $("cam-close").onclick = () => { stopCam(); $("cam-modal").classList.remove("open"); };
-    $("cam-find").onclick = () => {
-      const code = norm($("cam-manual").value);
-      const hit = products.find(p => norm(p.code) === code || norm(p.code).includes(code) || norm(p.name).includes(code));
-      if (hit) { stopCam(); $("cam-modal").classList.remove("open"); openProd(hit.id); }
-      else toast("No encontramos ese código");
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        toast("Enlace de la tienda copiado 📋");
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = shareUrl;
+        ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); toast("Enlace de la tienda copiado 📋"); } catch { prompt("Copia el enlace de la tienda:", shareUrl); }
+        ta.remove();
+      }
     };
 
     // Live cross-tab sync with admin.html
