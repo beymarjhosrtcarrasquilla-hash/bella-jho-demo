@@ -62,14 +62,6 @@
               <button type="button" class="btn rose sm" id="pos-clear">Limpiar</button>
             </div>
             <div id="pos-cart" style="max-height:150px;overflow-y:auto;font-size:12.5px;"></div>
-            <div style="display:flex;gap:6px;align-items:center;margin-top:8px;">
-              <input id="pos-disc-val" class="input" type="number" min="0" inputmode="numeric" placeholder="Descuento (0)" style="flex:1;min-width:0;padding:8px 10px;" />
-              <select id="pos-disc-type" aria-label="Tipo de descuento" style="width:72px;padding:8px 6px;">
-                <option value="cop">$</option>
-                <option value="pct">%</option>
-              </select>
-            </div>
-            <div id="pos-disc-info" class="hide" style="font-size:11.5px;color:var(--ok);margin-top:5px;font-weight:700;"></div>
             <div style="display:flex;gap:8px;align-items:center;margin-top:8px;">
               <select id="pos-pay" style="width:140px;">
                 <option value="Efectivo">Efectivo</option>
@@ -361,55 +353,27 @@
       posCart[id] = Math.min(p.stock, (posCart[id] || 0) + 1);
       renderPosCart();
     };
-    function calcPosDiscount(subtotal) {
-      const raw = Math.max(0, Number($("pos-disc-val").value) || 0);
-      const type = $("pos-disc-type").value;
-      const amt = type === "pct" ? Math.round(subtotal * Math.min(100, raw) / 100) : Math.min(subtotal, Math.round(raw));
-      return { raw, type, amt, total: Math.max(0, subtotal - amt) };
-    }
     function renderPosCart() {
       const entries = Object.entries(posCart).map(([id, q]) => ({ p: products.find(x => x.id === Number(id)), q })).filter(e => e.p);
-      let subtotal = 0, cnt = 0;
+      let tot = 0, cnt = 0;
       $("pos-cart").innerHTML = entries.map(({ p, q }) => {
-        subtotal += p.price * q; cnt += q;
+        tot += p.price * q; cnt += q;
         return `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--line);"><span>${q}x ${p.name.slice(0,26)}</span><b>${cop(p.price*q)}</b></div>`;
       }).join("") || `<div style="color:var(--muted);">Toca un producto para agregarlo.</div>`;
-      const d = calcPosDiscount(subtotal);
-      const info = $("pos-disc-info");
-      if (cnt > 0 && d.amt > 0) {
-        info.classList.remove("hide");
-        info.textContent = `Subtotal ${cop(subtotal)} · Desc. ${d.type === "pct" ? `${Math.min(100, d.raw)}% (` : ""}-${cop(d.amt)}${d.type === "pct" ? ")" : ""}`;
-      } else {
-        info.classList.add("hide");
-        info.textContent = "";
-      }
       $("pos-count").textContent = cnt;
-      $("pos-charge").textContent = `Cobrar ${cop(d.total)}`;
+      $("pos-charge").textContent = `Cobrar ${cop(tot)}`;
       $("pos-charge").disabled = cnt === 0;
     }
-    $("pos-disc-val").oninput = renderPosCart;
-    $("pos-disc-type").onchange = renderPosCart;
-    $("pos-clear").onclick = () => { posCart = {}; $("pos-disc-val").value = ""; renderPosCart(); };
+    $("pos-clear").onclick = () => { posCart = {}; renderPosCart(); };
     $("pos-charge").onclick = () => {
       const entries = Object.entries(posCart).map(([id, q]) => ({ p: products.find(x => x.id === Number(id)), q })).filter(e => e.p);
       if (!entries.length) return;
-      const subtotal = entries.reduce((a, e) => a + e.p.price * e.q, 0);
-      const d = calcPosDiscount(subtotal);
-      const total = d.total;
+      const total = entries.reduce((a, e) => a + e.p.price * e.q, 0);
       const payment = $("pos-pay").value;
       entries.forEach(e => S.updateProduct(e.p.id, { stock: Math.max(0, e.p.stock - e.q) }));
-      S.recordSale({
-        total,
-        subtotal,
-        discount: d.amt,
-        discountType: d.amt > 0 ? d.type : null,
-        payment,
-        items: entries.map(e => ({ id: e.p.id, name: e.p.name, qty: e.q, price: e.p.price })),
-        source: "POS"
-      });
+      S.recordSale({ total, payment, items: entries.map(e => ({ id: e.p.id, name: e.p.name, qty: e.q, price: e.p.price })), source: "POS" });
       posCart = {};
-      $("pos-disc-val").value = "";
-      toast(`Venta registrada: ${cop(total)}${d.amt > 0 ? ` (desc. -${cop(d.amt)})` : ""} (${payment})`);
+      toast(`Venta registrada: ${cop(total)} (${payment})`);
       renderAll();
     };
 
