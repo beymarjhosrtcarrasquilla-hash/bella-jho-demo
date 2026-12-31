@@ -523,39 +523,50 @@
       const sortCheap = /economic|barat|accesibl|econom/.test(q);
       const sortExp = /premium|mejor|alta gama/.test(q);
 
-      // Typo correction & synonym expansion (ej. "plata" -> "paleta", "colores" -> "sombras/tonos/paleta")
+      // Typo correction & synonym expansion (sin convertir el artículo "una" en "uñas"!)
       const corrected = q
-        .replace(/\bplata\b|\bpalte\b|\bpalta\b/g, "paleta")
+        .replace(/\bplata\b|\bpalte\b|\bpalta\b|\bpaletas\b/g, "paleta")
         .replace(/\bplato\b/g, "paleta")
+        .replace(/\bbases\b/g, "base")
+        .replace(/\bpolvos\b/g, "polvo")
+        .replace(/\bcorrectores\b/g, "corrector")
+        .replace(/\brubores\b/g, "rubor")
+        .replace(/\biluminadores\b/g, "iluminador")
+        .replace(/\bpestaninas\b/g, "pestanina")
+        .replace(/\bpestanas\b/g, "pestanas")
         .replace(/\bsombra\b/g, "sombras")
         .replace(/\blabial(es)?\b/g, "gloss tinta balsamo")
         .replace(/\bsuero(s)?\b/g, "serum esencia")
-        .replace(/\bcolores\b|\bcolorida(s)?\b|\bmulticolor\b/g, "tonos sombras paleta")
-        .replace(/\bpestana(s)?\b/g, "pestana pestanina")
-        .replace(/\buna(s)?\b/g, "unas");
+        .replace(/\bcolores\b|\bcolorida(s)?\b|\bmulticolor\b/g, "tonos sombras paleta");
 
-      const stop = new Set(["que", "tienes", "tienen", "algo", "para", "con", "sin", "por", "menos", "mas", "de", "del", "la", "el", "un", "una", "en", "los", "las", "me", "quiero", "busco", "precio", "cuesta", "hay", "mil", "hasta", "economica", "economico", "economicas", "barata", "barato", "baratas", "accesible", "cuales", "ver", "verlas"]);
+      const stop = new Set(["que", "tienes", "tienen", "algo", "para", "con", "sin", "por", "menos", "mas", "de", "del", "la", "el", "un", "una", "unas", "unos", "en", "los", "las", "me", "quiero", "busco", "precio", "cuesta", "hay", "mil", "hasta", "economica", "economico", "economicas", "barata", "barato", "baratas", "accesible", "cuales", "ver", "verlas", "como", "esta", "eso", "esa", "ese"]);
       const words = corrected.replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(w => w.length > 2 && !stop.has(w) && !/^\d+$/.test(w));
 
-      // Score products so exact matches come first
+      // Score products so exact/primary name matches come first
       const scored = products.map(p => {
         if (maxPrice && (p.price <= 0 || p.price > maxPrice)) return null;
+        const nameN = norm(p.name);
         const hay = norm(p.name + " " + p.cat + " " + (p.brand || "") + " " + (p.desc || "") + " " + (p.uso || "") + " " + p.code);
-        if (!words.length) return { p, score: (p.img ? 2 : 0) + (p.stock > 0 ? 1 : 0) };
+        if (!words.length) return { p, score: (p.img ? 2 : 0) + (p.stock > 0 ? 1 : 0), nameHits: 0 };
+        const nameHits = words.filter(w => nameN.includes(w)).length;
         const matched = words.filter(w => hay.includes(w));
         if (!matched.length) return null;
-        return { p, score: matched.length * 10 + (p.img ? 3 : 0) + (p.stock > 0 ? 2 : 0) + (p.price > 0 ? 1 : 0) };
+        return { p, nameHits, score: nameHits * 20 + matched.length * 10 + (p.img ? 4 : 0) + (p.stock > 0 ? 2 : 0) + (p.price > 0 ? 1 : 0) };
       }).filter(Boolean);
 
+      // Si hay coincidencias directas en el nombre, priorízalas siempre sobre coincidencias secundarias
+      const hasNameHits = scored.some(x => x.nameHits > 0);
+      const pool = hasNameHits ? scored.filter(x => x.nameHits > 0) : scored;
+
       if (sortCheap) {
-        scored.sort((a, b) => (b.p.stock > 0) - (a.p.stock > 0) || (a.p.price || 999999) - (b.p.price || 999999) || b.score - a.score);
+        pool.sort((a, b) => (b.p.stock > 0) - (a.p.stock > 0) || (!!b.p.img) - (!!a.p.img) || (a.p.price || 999999) - (b.p.price || 999999));
       } else if (sortExp) {
-        scored.sort((a, b) => (b.p.stock > 0) - (a.p.stock > 0) || (b.p.price || 0) - (a.p.price || 0) || b.score - a.score);
+        pool.sort((a, b) => (b.p.stock > 0) - (a.p.stock > 0) || (b.p.price || 0) - (a.p.price || 0));
       } else {
-        scored.sort((a, b) => b.score - a.score);
+        pool.sort((a, b) => b.score - a.score);
       }
 
-      const hits = scored.map(x => x.p);
+      const hits = pool.map(x => x.p);
       if (hits.length) {
         const avail = hits.filter(x => x.stock > 0);
         if (!avail.length) {
