@@ -21,29 +21,52 @@
   --nav-h:68px;
 }
 [data-theme="dark"]{
+  color-scheme:dark;
   --bg:#0f0d18;
   --surface:#181426;
   --surface-2:#221c35;
   --ink:#f4f2fa;
-  --muted:#a69ec0;
+  --muted:#b7afd1;
   --line:#2e2647;
-  --brand:#a78bfa;
-  --brand-2:#8b5cf6;
-  --brand-soft:rgba(139,92,246,.18);
+  --brand:#b69cff;
+  --brand-2:#9a72ff;
+  --brand-soft:rgba(139,92,246,.22);
   --teal:#2dd4bf;
-  --teal-soft:rgba(45,212,191,.16);
+  --teal-soft:rgba(45,212,191,.18);
   --rose:#fb7185;
-  --rose-soft:rgba(251,113,133,.16);
+  --rose-soft:rgba(251,113,133,.18);
   --amber:#fbbf24;
-  --amber-soft:rgba(251,191,36,.16);
+  --amber-soft:rgba(251,191,36,.18);
   --ok:#34d399;
-  --ok-soft:rgba(52,211,153,.16);
+  --ok-soft:rgba(52,211,153,.18);
   --shadow:0 10px 30px rgba(0,0,0,.42);
 }
+[data-theme="dark"] body,
+[data-theme="dark"] .card,
+[data-theme="dark"] .sheet,
+[data-theme="dark"] .sheet-hd h3,
+[data-theme="dark"] .p-name,
+[data-theme="dark"] .chat-p b,
+[data-theme="dark"] .kpi .v,
+[data-theme="dark"] table,
+[data-theme="dark"] td,
+[data-theme="dark"] b,
+[data-theme="dark"] strong,
+[data-theme="dark"] h1,
+[data-theme="dark"] h2,
+[data-theme="dark"] h3,
+[data-theme="dark"] h4,
+[data-theme="dark"] label,
+[data-theme="dark"] option{color:var(--ink);}
+[data-theme="dark"] .input::placeholder,
+[data-theme="dark"] textarea::placeholder{color:#8f87aa;}
+[data-theme="dark"] .p-art,
+[data-theme="dark"] .chat-p img{border-color:var(--line);}
+[data-theme="dark"] .bottom-nav{box-shadow:0 -6px 24px rgba(0,0,0,.38);}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;line-height:1.4;}
 a{color:inherit;}
-button,input,select,textarea{font-family:inherit;}
+button,input,select,textarea{font-family:inherit;color:inherit;}
 .mono{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;}
 .hide{display:none !important;}
 
