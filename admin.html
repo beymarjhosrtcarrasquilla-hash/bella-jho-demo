@@ -1094,7 +1094,11 @@
       const diffSign = diff >= 0 ? "+" : "";
       const projNext = projFuture[0] || 0;
 
-      const maxVal = Math.max(1000, ...realCum, ...projHistLine, ...projFuture);
+      const rawMax = Math.max(1000, ...realCum, ...projHistLine, ...projFuture);
+      const roughStep = rawMax / 3;
+      const mag = Math.pow(10, Math.floor(Math.log10(roughStep)));
+      const tickStep = [1, 2, 5, 10].map(m => m * mag).find(s => s >= roughStep);
+      const maxVal = Math.ceil(rawMax / tickStep) * tickStep;
       const peakReal = Math.max(0, ...realVals);
       const fmtCompact = v => {
         if (v >= 1000000) return "$" + (v / 1000000).toFixed(v % 1000000 === 0 ? 0 : 1) + "M";
@@ -1122,7 +1126,7 @@
       const projAllPts = fullProjLine.map((v, i) => [xAt(i), yAt(v)]);
       const projPath = projAllPts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
 
-      const gridLines = [0, 0.5, 1].map(f => {
+      const gridLines = Array.from({ length: Math.round(maxVal / tickStep) + 1 }, (_, k) => k * tickStep / maxVal).map(f => {
         const y = (PT + ch - f * ch).toFixed(1);
         const label = fmtCompact(Math.round(maxVal * f));
         return `<line x1="${PL}" y1="${y}" x2="${W - PR}" y2="${y}" stroke="currentColor" stroke-opacity="0.1" stroke-dasharray="3,4" />` +
