@@ -17,6 +17,7 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
 (function () {
   const KEYS = {
     products: "bj_v2_products",
+    deletedProducts: "bj_v2_deleted_products",
     internal: "bj_v2_internal",
     orders: "bj_v2_orders",
     sales: "bj_v2_sales",
@@ -63,19 +64,28 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
     localStorage.setItem(key, JSON.stringify(val));
   }
 
-  // Merge static seed catalog with any live local edits
+  // Merge static seed catalog with any live local edits and exclusions
+  function getDeletedIds() {
+    const arr = readJSON(KEYS.deletedProducts, []);
+    return new Set(Array.isArray(arr) ? arr.map(Number) : []);
+  }
   function getProducts() {
     const seed = Array.isArray(window.BJ_CATALOG) ? window.BJ_CATALOG : [];
+    const deleted = getDeletedIds();
     const saved = readJSON(KEYS.products, null);
-    if (!saved || !Array.isArray(saved) || !saved.length) return seed.map(x => ({ ...x }));
+    if (!saved || !Array.isArray(saved) || !saved.length) {
+      return seed.filter(s => !deleted.has(Number(s.id))).map(x => ({ ...x }));
+    }
     const savedById = new Map(saved.map(x => [x.id, x]));
-    const merged = seed.map(s => {
-      const ov = savedById.get(s.id);
-      return ov ? { ...s, price: ov.price ?? s.price, stock: ov.stock ?? s.stock, min: ov.min ?? s.min } : { ...s };
-    });
+    const merged = seed
+      .filter(s => !deleted.has(Number(s.id)))
+      .map(s => {
+        const ov = savedById.get(s.id);
+        return ov ? { ...s, ...ov } : { ...s };
+      });
     // Include any brand-new items created in admin
     const seedIds = new Set(seed.map(s => s.id));
-    saved.forEach(x => { if (!seedIds.has(x.id)) merged.push(x); });
+    saved.forEach(x => { if (!seedIds.has(x.id) && !deleted.has(Number(x.id))) merged.push(x); });
     return merged;
   }
 
@@ -100,6 +110,19 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
       try { fbState.db.collection("products").doc(String(id)).set(list[idx], { merge: true }); } catch (e) {}
     }
     return list[idx];
+  }
+
+  function deleteProduct(id) {
+    const numId = Number(id);
+    const deleted = getDeletedIds();
+    deleted.add(numId);
+    writeJSON(KEYS.deletedProducts, [...deleted]);
+    const list = getProducts().filter(p => Number(p.id) !== numId);
+    saveProducts(list);
+    if (fbState.db && fbState.ready) {
+      try { fbState.db.collection("products").doc(String(numId)).delete(); } catch (e) {}
+    }
+    return true;
   }
 
   // Internal (admin.html ONLY)
@@ -470,7 +493,7 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
     getChatApiUrl, setChatApiUrl,
     getGeminiKey, setGeminiKey, callGeminiDirect,
     onChange: fn => { listeners.add(fn); return () => listeners.delete(fn); },
-    getProducts, saveProducts, updateProduct,
+    getProducts, saveProducts, updateProduct, deleteProduct,
     getInternal, saveInternal, transferBodegaToTienda,
     getOrders, createOrder, updateOrderStatus, updateOrderPayment,
     getSales, recordSale, updateSale, deleteSale,

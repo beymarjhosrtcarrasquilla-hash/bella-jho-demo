@@ -247,6 +247,20 @@
     </div>
   </div>
 
+  <!-- Ficha Detallada de Producto (Inventario) -->
+  <div class="modal-bg" id="prod-edit-modal" role="dialog" aria-modal="true" style="z-index:76;">
+    <div class="sheet" style="max-height:90vh;">
+      <div class="sheet-hd">
+        <div>
+          <h3 id="pe-title">📦 Producto</h3>
+          <div id="pe-sub" style="font-size:11px;color:var(--muted);"></div>
+        </div>
+        <button type="button" class="x-btn" id="pe-close">&times;</button>
+      </div>
+      <div class="sheet-bd" id="pe-body" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script src="data/catalog.js"></script>
@@ -488,13 +502,13 @@
         const it = internal[String(p.id)] || { cost: 0, bodega: 0 };
         const margin = (p.price > 0 && it.cost > 0) ? Math.round(((p.price - it.cost) / p.price) * 100) + "%" : "—";
         const bCls = p.stock <= 0 ? "b-out" : p.stock <= (p.min || 2) ? "b-low" : "b-ok";
-        return `<tr>
+        return `<tr style="cursor:pointer;" onclick="openProdDetail(${p.id})">
           <td>
             <div style="display:flex;align-items:center;gap:8px;min-width:170px;">
               <div style="width:40px;height:40px;flex-shrink:0;border-radius:9px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;">
                 ${p.img ? `<img src="${p.img}" alt="${p.name}" loading="lazy" style="width:100%;height:100%;object-fit:contain;padding:2px;" />` : `<span style="font-size:16px;">💄</span>`}
               </div>
-              <div style="min-width:0;"><b>${p.name}</b><div class="mono" style="font-size:10.5px;color:var(--muted);">${p.code}</div></div>
+              <div style="min-width:0;"><b>${p.name}</b>${p.visible===false?` <span class="badge b-out" style="font-size:9.5px;padding:1px 6px;">Oculto</span>`:""}<div class="mono" style="font-size:10.5px;color:var(--muted);">${p.code} · <span style="color:var(--brand);font-weight:700;">Ver ficha</span></div></div>
             </div>
           </td>
           <td class="mono">${p.price>0?cop(p.price):"Pend."}</td>
@@ -502,7 +516,7 @@
           <td class="mono">${margin}</td>
           <td><span class="badge ${bCls}">${p.stock<=0?"No hay":p.stock}</span></td>
           <td class="mono">${it.bodega || 0}</td>
-          <td style="white-space:nowrap;">
+          <td style="white-space:nowrap;" onclick="event.stopPropagation();">
             <button type="button" class="btn sm" onclick="admMove(${p.id},5)" ${(it.bodega||0)<=0?"disabled":""}>+5 →</button>
           </td>
         </tr>`;
@@ -515,6 +529,107 @@
       toast(r.moved > 0 ? `Pasaste ${r.moved} u. de bodega a vitrina` : "Sin stock en bodega");
       renderAll();
     };
+    window.toggleProdVisible = id => {
+      const p = products.find(x => x.id === Number(id));
+      if (!p) return;
+      const next = p.visible === false;
+      S.updateProduct(p.id, { visible: next });
+      products = S.getProducts();
+      renderAll();
+      toast(next ? `Visible en tienda: ${p.name}` : `Oculto en tienda: ${p.name}`);
+      openProdDetail(p.id, false);
+    };
+    window.openProdDetail = (id, editMode = false) => {
+      const p = products.find(x => x.id === Number(id));
+      if (!p) return;
+      const isVis = p.visible !== false;
+      const it = internal[String(p.id)] || { cost: 0, bodega: 0, supplier: "" };
+      const margin = (p.price > 0 && it.cost > 0) ? Math.round(((p.price - it.cost) / p.price) * 100) + "%" : "—";
+      $("pe-title").textContent = editMode ? `✏️ Editar producto` : p.name;
+      $("pe-sub").textContent = `${p.code || ("ID " + p.id)} · ${p.cat || "General"} · ${isVis ? "Visible en tienda" : "Oculto en tienda"}`;
+
+      if (!editMode) {
+        $("pe-body").innerHTML =
+          `<div style="width:100%;height:190px;border-radius:14px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;">
+            ${p.img ? `<img src="${p.img}" alt="${p.name}" style="width:100%;height:100%;object-fit:contain;padding:10px;" />` : `<span style="font-size:46px;">💄</span>`}
+          </div>` +
+          `<div class="kpi-grid">
+            <div class="kpi"><div class="l">Precio venta</div><div class="v" style="color:var(--brand);font-size:17px;">${p.price>0?cop(p.price):"Pend."}</div></div>
+            <div class="kpi"><div class="l">Costo / Margen</div><div class="v" style="font-size:15px;">${it.cost>0?cop(it.cost):"—"} <span style="color:var(--ok);font-size:12px;">${margin}</span></div></div>
+            <div class="kpi"><div class="l">Vitrina</div><div class="v" style="font-size:17px;">${p.stock<=0?"No hay":p.stock+" u."}</div></div>
+            <div class="kpi"><div class="l">Bodega</div><div class="v" style="font-size:17px;">${it.bodega||0} u.</div></div>
+          </div>` +
+          (p.desc ? `<div style="font-size:12.5px;color:var(--muted);padding:6px 2px;">${p.desc}</div>` : "") +
+          `<button type="button" class="btn ${isVis?"":"ok"} sm" onclick="toggleProdVisible(${p.id})">${isVis ? "🙈 Ocultar en la tienda" : "👁️ Mostrar en la tienda"}</button>` +
+          `<div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn primary sm" style="flex:1;" onclick="openProdDetail(${p.id}, true)">✏️ Editar</button>
+            <button type="button" class="btn teal sm" onclick="admMove(${p.id},5);openProdDetail(${p.id},false);" ${(it.bodega||0)<=0?"disabled":""}>+5 → Vitrina</button>
+            <button type="button" class="btn rose sm" style="flex:1;" onclick="deleteProdEntry(${p.id})">🗑️ Eliminar</button>
+          </div>`;
+        $("prod-edit-modal").classList.add("open");
+        return;
+      }
+
+      const cats = [...new Set(["Maquillaje", "Skincare", "Cuidado Personal", "Accesorios", p.cat || ""].filter(Boolean))];
+      $("pe-body").innerHTML =
+        `<div style="display:grid;gap:8px;">
+          <div><label style="font-size:11px;color:var(--muted);font-weight:700;">Nombre</label><input id="pe-name" class="input" value="${String(p.name||"").replace(/"/g,"&quot;")}" /></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div><label style="font-size:11px;color:var(--muted);font-weight:700;">Código / SKU</label><input id="pe-code" class="input mono" value="${String(p.code||"").replace(/"/g,"&quot;")}" /></div>
+            <div><label style="font-size:11px;color:var(--muted);font-weight:700;">Categoría</label><select id="pe-cat" class="input">${cats.map(c=>`<option value="${c}" ${p.cat===c?"selected":""}>${c}</option>`).join("")}</select></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div><label style="font-size:11px;color:var(--muted);font-weight:700;">Precio venta ($)</label><input id="pe-price" class="input mono" type="number" min="0" value="${Number(p.price)||0}" /></div>
+            <div><label style="font-size:11px;color:var(--muted);font-weight:700;">Costo interno ($)</label><input id="pe-cost" class="input mono" type="number" min="0" value="${Number(it.cost)||0}" /></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <div><label style="font-size:11px;color:var(--muted);font-weight:700;">Vitrina</label><input id="pe-stock" class="input mono" type="number" min="0" value="${Number(p.stock)||0}" /></div>
+            <div><label style="font-size:11px;color:var(--muted);font-weight:700;">Bodega</label><input id="pe-bodega" class="input mono" type="number" min="0" value="${Number(it.bodega)||0}" /></div>
+            <div><label style="font-size:11px;color:var(--muted);font-weight:700;">Mín. alerta</label><input id="pe-min" class="input mono" type="number" min="0" value="${Number(p.min)||2}" /></div>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;padding:4px 0;">
+            <input id="pe-vis" type="checkbox" ${isVis?"checked":""} style="width:16px;height:16px;" />
+            Visible en la tienda pública
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:4px;">
+          <button type="button" class="btn sm" style="flex:1;" onclick="openProdDetail(${p.id}, false)">Cancelar</button>
+          <button type="button" class="btn primary sm" style="flex:1;" id="pe-save">💾 Guardar cambios</button>
+        </div>`;
+      $("pe-save").onclick = () => {
+        const name = $("pe-name").value.trim() || p.name;
+        const code = $("pe-code").value.trim() || p.code;
+        const cat = $("pe-cat").value;
+        const price = Math.max(0, Math.round(Number($("pe-price").value) || 0));
+        const cost = Math.max(0, Math.round(Number($("pe-cost").value) || 0));
+        const stock = Math.max(0, Math.round(Number($("pe-stock").value) || 0));
+        const bodega = Math.max(0, Math.round(Number($("pe-bodega").value) || 0));
+        const min = Math.max(0, Math.round(Number($("pe-min").value) || 0));
+        const visible = Boolean($("pe-vis").checked);
+        S.updateProduct(p.id, { name, code, cat, price, stock, min, visible });
+        const intl = S.getInternal();
+        intl[String(p.id)] = { ...(intl[String(p.id)] || {}), cost, bodega };
+        S.saveInternal(intl);
+        products = S.getProducts();
+        internal = S.getInternal();
+        renderAll();
+        toast("Producto actualizado");
+        openProdDetail(p.id, false);
+      };
+      $("prod-edit-modal").classList.add("open");
+    };
+    window.deleteProdEntry = id => {
+      const p = products.find(x => x.id === Number(id));
+      if (!p) return;
+      if (!confirm(`¿Eliminar "${p.name}" (${p.code}) del inventario?`)) return;
+      S.deleteProduct(p.id);
+      $("prod-edit-modal").classList.remove("open");
+      products = S.getProducts();
+      renderAll();
+      toast(`Producto eliminado: ${p.name}`);
+    };
+    $("pe-close").onclick = () => $("prod-edit-modal").classList.remove("open");
+    $("prod-edit-modal").onclick = e => { if (e.target === $("prod-edit-modal")) $("prod-edit-modal").classList.remove("open"); };
 
     // Stats
     document.querySelectorAll("#stats-range .chip").forEach(ch => {

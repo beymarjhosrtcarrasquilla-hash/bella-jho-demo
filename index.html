@@ -188,7 +188,7 @@
 
     const cop = n => n > 0 ? "$" + Number(n).toLocaleString("es-CO") : "Por confirmar";
     const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    let products = S.getProducts();
+    let products = S.getProducts().filter(p => p.visible !== false);
     let cart = JSON.parse(localStorage.getItem("bj_pub_cart") || "{}");
     let activeCat = "Todas";
     let showNoPhoto = false;
