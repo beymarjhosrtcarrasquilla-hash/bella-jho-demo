@@ -208,6 +208,13 @@
           <button type="button" class="chip" data-q="Mejores márgenes">Márgenes</button>
           <button type="button" class="chip" data-q="Pasa 5 Karité Rose de bodega a tienda">Transferir 5</button>
         </div>
+        <div id="adm-draft-bar" class="hide" style="margin-bottom:8px;padding:8px 10px;border-radius:12px;border:1px solid var(--brand-2);background:var(--brand-soft);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;">
+          <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><b id="adm-draft-title">🧾 FAC</b> <span id="adm-draft-meta" style="color:var(--muted);"></span></div>
+          <div style="display:flex;gap:5px;flex-shrink:0;">
+            <button type="button" class="btn teal sm" id="adm-draft-save" style="padding:4px 9px;font-size:11px;">Cobrar</button>
+            <button type="button" class="btn rose sm" id="adm-draft-cancel" style="padding:4px 8px;font-size:11px;" title="Cancelar factura">×</button>
+          </div>
+        </div>
         <div class="chat-log" id="adm-log"></div>
       </div>
       <form class="chat-foot" id="adm-form">
@@ -593,6 +600,7 @@
         b.type = "button";
         b.className = "btn teal sm";
         b.style.alignSelf = "flex-start";
+        if (actionBtn.invoiceId) b.setAttribute("data-invoice-btn", actionBtn.invoiceId);
         b.textContent = actionBtn.label;
         b.onclick = async () => {
           b.disabled = true;
@@ -661,9 +669,94 @@
       addAdmMsg("bot", "Puedo darte resumen del día, productos agotados/bajos, mejores márgenes, buscar un SKU o pasar unidades de bodega a tienda.");
     }
 
+    // Persistent Draft Invoice (FACTURA_EN_CURSO) — survives Q&A, closing modal, and reloads
+    const DRAFT_KEY = "bj_v2_draft_invoice";
+    function loadDraft() {
+      try {
+        const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+        return d && Array.isArray(d.items) ? d : null;
+      } catch { return null; }
+    }
+    function saveDraft(d) {
+      if (!d || !d.items || !d.items.length) localStorage.removeItem(DRAFT_KEY);
+      else localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+      renderDraftBar();
+    }
+    function ensureDraft() {
+      let d = loadDraft();
+      if (!d) {
+        d = {
+          id: "FAC-" + String(Date.now()).slice(-4) + Math.floor(Math.random() * 9),
+          createdAt: new Date().toISOString(),
+          payment: "Efectivo",
+          customer: "",
+          items: []
+        };
+      }
+      return d;
+    }
+    function draftTotals(d) {
+      if (!d || !Array.isArray(d.items)) return { count: 0, total: 0 };
+      return d.items.reduce((acc, it) => ({
+        count: acc.count + (Number(it.qty) || 0),
+        total: acc.total + (Number(it.qty) || 0) * (Number(it.price) || 0)
+      }), { count: 0, total: 0 });
+    }
+    function renderDraftBar() {
+      const bar = $("adm-draft-bar");
+      if (!bar) return;
+      const d = loadDraft();
+      if (!d || !d.items.length) { bar.classList.add("hide"); return; }
+      const { count, total } = draftTotals(d);
+      bar.classList.remove("hide");
+      $("adm-draft-title").textContent = `🧾 ${d.id}`;
+      $("adm-draft-meta").textContent = `· ${count} u. · ${cop(total)} · ${d.payment || "Efectivo"}`;
+    }
+    function buildDraftPreview(d) {
+      const { total } = draftTotals(d);
+      const box = document.createElement("div");
+      box.className = "chat-card-box";
+      box.innerHTML =
+        `<div class="cc-hd"><span>🧾 ${d.id} (en curso)</span><span>${d.payment || "Efectivo"}</span></div>` +
+        d.items.map(x => `<div class="cc-row"><span>${x.qty}× [${x.code || ("ID " + x.productId)}] ${x.name}</span><span>${cop((Number(x.price)||0)*x.qty)}</span></div>`).join("") +
+        `<div class="cc-tot"><span>Total acumulado</span><span>${cop(total)}</span></div>`;
+      return box;
+    }
+    function finalizeDraftInvoice(paymentOverride) {
+      const d = loadDraft();
+      if (!d || !d.items.length) return toast("No hay factura en curso");
+      const payment = paymentOverride || d.payment || "Efectivo";
+      const { total } = draftTotals(d);
+      const items = d.items.map(x => ({ id: x.productId, code: x.code, name: x.name, qty: x.qty, price: Number(x.price) || 0 }));
+      S.recordSale({ total, payment, items, invoiceId: d.id, source: `Factura ${d.id}` });
+      d.items.forEach(x => {
+        const cur = products.find(pp => pp.id === x.productId);
+        if (cur) S.updateProduct(x.productId, { stock: Math.max(0, (cur.stock || 0) - x.qty) });
+      });
+      const savedId = d.id;
+      saveDraft(null);
+      document.querySelectorAll(`[data-invoice-btn="${savedId}"]`).forEach(btn => {
+        btn.disabled = true;
+        btn.textContent = `✓ ${savedId} Confirmada`;
+      });
+      products = S.getProducts();
+      sales = S.getSales();
+      renderAll();
+      addAdmMsg("bot", `✅ Factura ${savedId} confirmada y guardada por ${cop(total)} (${payment}). Ya quedó bloqueada para no cobrarse doble.`);
+      return savedId;
+    }
+    renderDraftBar();
+    $("adm-draft-save").onclick = () => finalizeDraftInvoice();
+    $("adm-draft-cancel").onclick = () => {
+      const d = loadDraft();
+      saveDraft(null);
+      addAdmMsg("bot", `Factura ${d ? d.id + " " : ""}cancelada y vaciada.`);
+    };
+
     $("adm-fab").onclick = () => {
       $("adm-modal").classList.add("open");
-      if (!admLog.children.length) addAdmMsg("bot", "Hola, soy tu asistente de administración. Pregúntame por ventas, stock en bodega/tienda, márgenes o pídeme transferir unidades.");
+      renderDraftBar();
+      if (!admLog.children.length) addAdmMsg("bot", "Hola, soy tu asistente de administración. Pregúntame por ventas, stock en bodega/tienda, márgenes o pídeme armar una factura (cada producto se acumula sin perderse hasta que la confirmes o canceles).");
     };
     $("adm-close").onclick = () => $("adm-modal").classList.remove("open");
     $("adm-modal").onclick = e => { if (e.target === $("adm-modal")) $("adm-modal").classList.remove("open"); };
@@ -684,6 +777,7 @@
           pedidosPendientes: orders.filter(o => o.status === "Nuevo" || o.status === "Armándose").length,
           pedidosPorPagar: orders.filter(o => o.paymentStatus !== "Pagado" && o.status !== "Cancelado").length,
           pedidosPagados: orders.filter(o => o.paymentStatus === "Pagado").length,
+          facturasConfirmadas: sales.slice(0, 8).map(s => ({ id: s.invoiceId || s.id, total: s.total, payment: s.payment, items: (s.items || []).map(i => `${i.qty}x ${i.name}`) })),
           pedidosDetalle: orders.slice(0, 15).map(o => ({ id: o.id, customer: o.customer, total: o.total, status: o.status, paymentStatus: o.paymentStatus || "Por pagar", payment: o.payment })),
           totalSkus: products.length,
           agotados: products.filter(p => p.stock <= 0).slice(0, 15).map(p => ({ id: p.id, name: p.name, bodega: (internal[String(p.id)] || {}).bodega || 0 })),
@@ -693,6 +787,7 @@
             return { id: p.id, code: p.code, name: p.name, price: p.price, cost: it.cost || 0, tienda: p.stock, bodega: it.bodega || 0 };
           })
         };
+        const currentDraft = loadDraft();
         let data;
         if (api) {
           let lastErr;
@@ -706,7 +801,7 @@
               const res = await fetch(api + "/chat/admin", {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "X-Admin-Key": adminKey },
-                body: JSON.stringify({ message: qRaw, history: admHistory.slice(-6), snapshot, voiceMode: Boolean(voiceMode) })
+                body: JSON.stringify({ message: qRaw, history: admHistory.slice(-6), snapshot, draftInvoice: currentDraft, voiceMode: Boolean(voiceMode) })
               });
               if (!res.ok) throw new Error("HTTP " + res.status);
               data = await res.json();
@@ -737,34 +832,56 @@
             label: data.action.label || `Confirmar pasar ${data.action.qty || 5} u. → Tienda`,
             run: () => { admMove(Number(data.action.productId), Number(data.action.qty) || 5); addAdmMsg("bot", "Transferencia ejecutada."); }
           };
-        } else if (data.action && data.action.type === "sale" && Array.isArray(data.action.items)) {
-          const resolved = data.action.items.map(it => {
+        } else if (data.action && data.action.type === "draft_add" && Array.isArray(data.action.items)) {
+          const d = ensureDraft();
+          if (data.action.payment) d.payment = data.action.payment;
+          if (data.action.customer) d.customer = data.action.customer;
+          let addedAny = false;
+          data.action.items.forEach(it => {
             const p = products.find(x => x.id === Number(it.productId));
-            return p ? { p, qty: Math.max(1, Number(it.qty) || 1) } : null;
-          }).filter(Boolean);
-          if (resolved.length) {
-            const payment = data.action.payment || "Efectivo";
-            const total = resolved.reduce((sum, x) => sum + (Number(x.p.price) || 0) * x.qty, 0);
-            previewEl = document.createElement("div");
-            previewEl.className = "chat-card-box";
-            previewEl.innerHTML =
-              `<div class="cc-hd"><span>🧾 Borrador de venta</span><span>${payment}</span></div>` +
-              resolved.map(x => `<div class="cc-row"><span>${x.qty}× ${x.p.name}</span><span>${cop((Number(x.p.price)||0)*x.qty)}</span></div>`).join("") +
-              `<div class="cc-tot"><span>Total</span><span>${cop(total)}</span></div>`;
+            if (!p) return;
+            const qty = Math.max(1, Number(it.qty) || 1);
+            const ex = d.items.find(x => x.productId === p.id);
+            if (ex) ex.qty += qty;
+            else d.items.push({ productId: p.id, code: p.code || "", name: p.name, qty, price: Number(p.price) || 0 });
+            addedAny = true;
+          });
+          if (addedAny) {
+            saveDraft(d);
+            previewEl = buildDraftPreview(d);
             act = {
-              label: data.action.label || "✅ Confirmar y guardar venta",
-              run: () => {
-                const items = resolved.map(x => ({ id: x.p.id, name: x.p.name, qty: x.qty, price: Number(x.p.price) || 0 }));
-                const sale = S.recordSale({ total, payment, items, source: "Chat Admin" });
-                resolved.forEach(x => {
-                  const cur = products.find(pp => pp.id === x.p.id);
-                  if (cur) S.updateProduct(x.p.id, { stock: Math.max(0, (cur.stock || 0) - x.qty) });
-                });
-                products = S.getProducts();
-                sales = S.getSales();
-                renderAll();
-                addAdmMsg("bot", `Venta ${sale.id} guardada por ${cop(total)} (${payment}). Stock descontado en vitrina.`);
+              invoiceId: d.id,
+              label: `✅ Confirmar y cobrar ${d.id}`,
+              run: () => finalizeDraftInvoice()
+            };
+          }
+        } else if (data.action && data.action.type === "draft_remove") {
+          const d = loadDraft();
+          if (d) {
+            const pid = Number(data.action.productId);
+            const idx = d.items.findIndex(x => x.productId === pid);
+            if (idx >= 0) {
+              const rmQty = data.action.qty ? Number(data.action.qty) : null;
+              if (rmQty && d.items[idx].qty > rmQty) d.items[idx].qty -= rmQty;
+              else d.items.splice(idx, 1);
+              saveDraft(d.items.length ? d : null);
+              if (d.items.length) {
+                previewEl = buildDraftPreview(d);
+                act = { invoiceId: d.id, label: `✅ Confirmar y cobrar ${d.id}`, run: () => finalizeDraftInvoice() };
               }
+            }
+          }
+        } else if (data.action && data.action.type === "draft_clear") {
+          saveDraft(null);
+        } else if (data.action && data.action.type === "draft_confirm") {
+          const d = loadDraft();
+          if (d && d.items.length) {
+            if (data.action.payment) { d.payment = data.action.payment; saveDraft(d); }
+            previewEl = buildDraftPreview(d);
+            act = {
+              invoiceId: d.id,
+              label: `✅ Confirmar y cobrar ${d.id}`,
+              run: () => finalizeDraftInvoice(data.action.payment || d.payment)
             };
           }
         } else if (data.action && data.action.type === "support" && data.action.title) {

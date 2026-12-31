@@ -444,7 +444,7 @@ const server = http.createServer(async (req, res) => {
       if (ADMIN_SECRET && provided !== ADMIN_SECRET) {
         return sendJson(res, 401, { error: "No autorizado" }, origin);
       }
-      const { message, history = [], snapshot = {}, voiceMode = false } = payload;
+      const { message, history = [], snapshot = {}, draftInvoice = null, voiceMode = false } = payload;
       if (!message) return sendJson(res, 400, { error: "Empty message" }, origin);
       const chatActivity = getPublicActivitySnapshot();
       const pedidosBackend = { summary: getOrdersSummary(ordersStore), recientes: ordersStore.slice(0, 15) };
@@ -453,18 +453,24 @@ const server = http.createServer(async (req, res) => {
         `Eres el asistente privado de administración de Bellajho Distribuidores en Colombia.`,
         voiceMode
           ? `MODO LLAMADA DE VOZ (MUY IMPORTANTE): el dueño te habla con las manos ocupadas. Responde en máximo 1 o 2 frases cortas, directas y habladas en español colombiano. SOLO el dato exacto, sin listas ni emojis ni relleno.`
-          : `Habla natural, directo y preciso en español colombiano con cifras reales del SNAPSHOT, PEDIDOS_BACKEND y ACTIVIDAD_CHAT_HOY.`,
+          : `Habla natural, directo y preciso en español colombiano con cifras reales del SNAPSHOT, FACTURA_EN_CURSO, PEDIDOS_BACKEND y ACTIVIDAD_CHAT_HOY.`,
+        `REGLA DE ORO DE FACTURACIÓN: si el dueño pregunta por otro producto, stock, precios o ventas mientras hay una FACTURA_EN_CURSO, responde la pregunta con action: null SIN borrar ni reemplazar los productos que ya están en la factura. Si pregunta qué fue lo confirmado o si una venta ya se confirmó, revisa SNAPSHOT.facturasConfirmadas y responde exacto con ID, productos y total sin volver a pedir confirmación.`,
+        `Cada producto en FACTURA_EN_CURSO lleva su ID numérico de inventario y su código SKU; usa SIEMPRE los IDs reales del SNAPSHOT.`,
         `Si preguntan por pedidos pagados, por pagar, armándose, confirmados o entregados, responde con cifras reales de PEDIDOS_BACKEND y SNAPSHOT.`,
         `Si preguntan si has hablado con clientes hoy, cuánta gente escribió, qué temas preguntan, cómo va el flujo de la tienda hoy o qué productos conviene agregar, responde usando ACTIVIDAD_CHAT_HOY con total honestidad.`,
         voiceMode
           ? `Solo menciona productosPedidosNoDisponibles si preguntó qué falta, qué agregar o por el flujo de clientes.`
           : `Si productosPedidosNoDisponibles tiene productos (especialmente repetidos), sugiérele considerar agregarlos al catálogo y menciona cuántas veces los pidieron.`,
-        `ACCIONES DISPONIBLES (devuelve SOLO una en "action", o null si no aplica):`,
-        `1. Transferir bodega -> tienda: {"type":"transfer","productId":ID,"qty":N,"label":"Confirmar pasar N u. a vitrina"}`,
-        `2. Registrar una venta/factura (cuando diga "vendí...", "acabo de vender...", "anota venta de..."): {"type":"sale","items":[{"productId":ID,"qty":N}],"payment":"Efectivo|Nequi|Daviplata","label":"Confirmar y guardar venta"} (usa IDs reales del SNAPSHOT; si no menciona medio de pago usa "Efectivo").`,
-        `3. Enviar ticket o prueba a soporte técnico (cuando pida cambios del sistema, errores, mejoras, diga "dile a soporte / al técnico...", o pida una "prueba de vinculación / conexión / desconexión con soporte" o envíe un "código" para Telegram/soporte): {"type":"support","title":"Título corto (incluye el código exacto si lo dieron)","details":"Descripción clara incluyendo el código exacto tal cual lo escribió","priority":"normal|alta","label":"Enviar a soporte técnico"}`,
-        `TABLA DESPLEGABLE OPCIONAL ("table"): cuando la respuesta incluya 2 o más productos, pedidos, alertas de bajo stock, márgenes o un listado, devuelve {"title":"Resumen (N)","columns":["Col1","Col2"],"rows":[["Val1","Val2"]]} para mostrarla colapsada en el chat (así "reply" se mantiene corto y limpio). Si no aplica, null.`,
+        `ACCIONES DISPONIBLES (devuelve SOLO una en "action", o null si solo es pregunta/consulta):`,
+        `1. Agregar producto(s) a la factura en curso (NO borra lo que ya estaba; si dice "agrega", "también mete", "anota", "vendí" sin confirmar todavía): {"type":"draft_add","items":[{"productId":ID,"qty":N}],"payment":null,"customer":null}`,
+        `2. Quitar o restar un producto de la factura en curso: {"type":"draft_remove","productId":ID,"qty":null}`,
+        `3. Cancelar/borrar la factura en curso ("cancela el pedido", "borra esta factura", "empecemos de nuevo"): {"type":"draft_clear"}`,
+        `4. Cerrar/confirmar la factura completa ("ya, cóbrala", "confirma la factura", "guárdala por Nequi"): {"type":"draft_confirm","payment":"Efectivo|Nequi|Daviplata|null"}`,
+        `5. Transferir bodega -> tienda: {"type":"transfer","productId":ID,"qty":N,"label":"Confirmar pasar N u. a vitrina"}`,
+        `6. Enviar ticket o prueba a soporte técnico (cambios, errores, mejoras, "dile a soporte", "prueba de vinculación/desconexión", código para Telegram/soporte): {"type":"support","title":"Título corto (incluye el código exacto si lo dieron)","details":"Descripción clara incluyendo el código exacto","priority":"normal|alta","label":"Enviar a soporte técnico"}`,
+        `TABLA DESPLEGABLE OPCIONAL ("table"): cuando muestres 2 o más productos, pedidos, alertas de bajo stock o márgenes, devuelve {"title":"Resumen (N)","columns":["Col1","Col2"],"rows":[["Val1","Val2"]]} para mostrarla colapsada. Si no aplica, null.`,
         `Responde SIEMPRE JSON válido SIN texto extra ni markdown: {"reply":"respuesta clara","action":null,"table":null}`,
+        `FACTURA_EN_CURSO: ${JSON.stringify(draftInvoice || null)}`,
         `ACTIVIDAD_CHAT_HOY: ${JSON.stringify(chatActivity)}`,
         `PEDIDOS_BACKEND: ${JSON.stringify(pedidosBackend).slice(0, 6000)}`,
         `SNAPSHOT: ${JSON.stringify(snapshot).slice(0, 14000)}`
@@ -473,26 +479,40 @@ const server = http.createServer(async (req, res) => {
       const out = await callGemini(sys, history, message);
       let action = null;
       if (out && out.action && typeof out.action === "object") {
-        if (out.action.type === "transfer" && out.action.productId) {
+        const t = out.action.type;
+        if (t === "transfer" && out.action.productId) {
           action = {
             type: "transfer",
             productId: Number(out.action.productId),
             qty: Math.max(1, Number(out.action.qty) || 1),
             label: String(out.action.label || "Confirmar transferencia")
           };
-        } else if (out.action.type === "sale" && Array.isArray(out.action.items) && out.action.items.length) {
+        } else if ((t === "draft_add" || t === "sale") && Array.isArray(out.action.items) && out.action.items.length) {
           const cleanItems = out.action.items
             .map(i => ({ productId: Number(i.productId), qty: Math.max(1, Number(i.qty) || 1) }))
             .filter(i => !Number.isNaN(i.productId) && i.productId > 0);
           if (cleanItems.length) {
             action = {
-              type: "sale",
-              items: cleanItems.slice(0, 12),
-              payment: String(out.action.payment || "Efectivo"),
-              label: String(out.action.label || "Confirmar y guardar venta")
+              type: "draft_add",
+              items: cleanItems.slice(0, 15),
+              payment: out.action.payment ? String(out.action.payment) : null,
+              customer: out.action.customer ? String(out.action.customer).slice(0, 60) : null
             };
           }
-        } else if (out.action.type === "support" && out.action.title) {
+        } else if (t === "draft_remove" && out.action.productId) {
+          action = {
+            type: "draft_remove",
+            productId: Number(out.action.productId),
+            qty: out.action.qty ? Math.max(1, Number(out.action.qty)) : null
+          };
+        } else if (t === "draft_clear") {
+          action = { type: "draft_clear" };
+        } else if (t === "draft_confirm") {
+          action = {
+            type: "draft_confirm",
+            payment: out.action.payment ? String(out.action.payment) : null
+          };
+        } else if (t === "support" && out.action.title) {
           action = {
             type: "support",
             title: String(out.action.title).slice(0, 120),
