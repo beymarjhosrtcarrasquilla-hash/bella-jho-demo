@@ -295,7 +295,7 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "";
     return clean;
   }
   async function callGeminiDirect(apiKey, systemPrompt, history, message) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const models = ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"];
     const contents = [];
     if (Array.isArray(history)) {
       for (const h of history.slice(-6)) {
@@ -304,19 +304,42 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "";
       }
     }
     contents.push({ role: "user", parts: [{ text: String(message).slice(0, 800) }] });
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemPrompt }] },
-        contents,
-        generationConfig: { temperature: 0.4, maxOutputTokens: 420, responseMimeType: "application/json" }
-      })
-    });
-    if (!res.ok) throw new Error("Gemini HTTP " + res.status);
-    const data = await res.json();
-    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-    try { return JSON.parse(raw); } catch { return { reply: raw, productIds: [] }; }
+
+    let lastErr = "Error desconocido";
+    for (const model of models) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig: { temperature: 0.45, maxOutputTokens: 500 }
+        })
+      });
+      if (!res.ok) {
+        let msg = "";
+        try { const ej = await res.json(); msg = ej?.error?.message || ""; } catch {}
+        lastErr = `${model} HTTP ${res.status}${msg ? ": " + msg.slice(0, 90) : ""}`;
+        if (res.status === 404 || res.status === 429 || res.status === 503) continue;
+        throw new Error(lastErr);
+      }
+      const data = await res.json();
+      let raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      raw = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+      try {
+        const parsed = JSON.parse(raw);
+        parsed._model = model;
+        return parsed;
+      } catch {
+        const m = raw.match(/\{[\s\S]*\}/);
+        if (m) {
+          try { const p = JSON.parse(m[0]); p._model = model; return p; } catch {}
+        }
+        return { reply: raw || "Sin respuesta.", productIds: [], _model: model };
+      }
+    }
+    throw new Error(lastErr);
   }
 
   // Theme helper

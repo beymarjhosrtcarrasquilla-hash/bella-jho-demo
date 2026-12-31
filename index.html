@@ -138,10 +138,7 @@
           <h3>💬 Asistente Bella Jho</h3>
           <div style="font-size:11px;color:var(--muted);">Precios, disponibilidad y recomendaciones</div>
         </div>
-        <div style="display:flex;gap:6px;align-items:center;">
-          <button type="button" class="btn icon" id="chat-mute" title="Activar/silenciar voz" aria-label="Voz">🔇</button>
-          <button type="button" class="x-btn" id="chat-close">&times;</button>
-        </div>
+        <button type="button" class="x-btn" id="chat-close">&times;</button>
       </div>
       <div class="sheet-bd">
         <div class="chips" style="margin-bottom:8px;">
@@ -154,7 +151,6 @@
         <div class="chat-log" id="chat-log"></div>
       </div>
       <form class="chat-foot" id="chat-form">
-        <button type="button" class="btn icon" id="chat-mic" title="Hablar (es-CO)" aria-label="Hablar">🎙️</button>
         <input class="input" id="chat-input" placeholder="Pregunta por un producto, precio o envío..." autocomplete="off" />
         <button type="submit" class="btn primary sm">Enviar</button>
       </form>
@@ -453,30 +449,10 @@
       };
     }
 
-    // Chatbot de Clientes (conversación fluida + memoria + corrección de errores + voz es-CO)
+    // Chatbot de Clientes (conversación fluida + memoria + corrección de errores)
     const chatLog = $("chat-log");
-    let chatVoiceOn = false;
     let lastChatResults = [];
     let lastChatOffset = 0;
-
-    $("chat-mute").onclick = () => {
-      chatVoiceOn = !chatVoiceOn;
-      $("chat-mute").textContent = chatVoiceOn ? "🔊" : "🔇";
-      if (!chatVoiceOn && "speechSynthesis" in window) speechSynthesis.cancel();
-      toast(chatVoiceOn ? "Respuestas en voz activadas" : "Voz silenciada");
-    };
-
-    function speakIfOn(text) {
-      if (!chatVoiceOn || !("speechSynthesis" in window)) return;
-      try {
-        const clean = text.replace(/[•·]/g, ", ").replace(/\n+/g, ". ");
-        const u = new SpeechSynthesisUtterance(clean);
-        u.lang = "es-CO";
-        u.rate = 1.02;
-        speechSynthesis.cancel();
-        speechSynthesis.speak(u);
-      } catch (e) {}
-    }
 
     function addMsg(role, text, cards) {
       const m = document.createElement("div");
@@ -499,7 +475,6 @@
         chatLog.appendChild(row);
       }
       chatLog.scrollTop = chatLog.scrollHeight;
-      if (role === "bot") speakIfOn(text);
     }
 
     function formatSummaryList(items) {
@@ -606,7 +581,6 @@
     };
     $("chat-close").onclick = () => {
       $("chat-modal").classList.remove("open");
-      if ("speechSynthesis" in window) speechSynthesis.cancel();
     };
     $("chat-modal").onclick = e => { if (e.target === $("chat-modal")) $("chat-modal").classList.remove("open"); };
     const chatHistory = [];
@@ -629,14 +603,14 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ message: qRaw, history: chatHistory.slice(-6), store: STORE, catalog: compactCat })
           });
-          if (!res.ok) throw new Error("HTTP " + res.status);
+          if (!res.ok) throw new Error("Worker HTTP " + res.status);
           data = await res.json();
         } else {
           const sys = [
             `Eres el asistente de ventas de "${STORE.name}" en Colombia. Habla claro, amable y breve.`,
             `Pagos: ${STORE.payments.join(", ")}. WhatsApp: ${STORE.whatsappLabel}. ${STORE.delivery}. Horario: ${STORE.hours}.`,
             `Solo recomienda productos del CATALOGO. Nunca inventes precios ni menciones costos o bodega. Si price es 0 di "por confirmar por WhatsApp".`,
-            `Responde SIEMPRE JSON válido: {"reply":"texto corto","productIds":[1,2]}`,
+            `Responde SIEMPRE JSON válido sin texto extra: {"reply":"texto corto","productIds":[1,2]}`,
             `CATALOGO: ${JSON.stringify(compactCat)}`
           ].join("\n");
           data = await S.callGeminiDirect(gKey, sys, chatHistory.slice(-6), qRaw);
@@ -649,6 +623,8 @@
         addMsg("bot", reply, cards);
       } catch (e) {
         typing.remove();
+        toast("Error IA: " + String(e.message || e).slice(0, 60));
+        console.warn("Customer AI error:", e);
         answerCustomer(qRaw);
       }
     }
@@ -663,19 +639,6 @@
       $("chat-input").value = "";
       addMsg("usr", v);
       askCustomerAI(v);
-    };
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    $("chat-mic").onclick = () => {
-      if (!SR) { toast("Tu navegador no soporta micrófono"); return; }
-      const rec = new SR();
-      rec.lang = "es-CO";
-      rec.onresult = e => {
-        const txt = e.results[0][0].transcript;
-        addMsg("usr", txt);
-        askCustomerAI(txt);
-      };
-      rec.start();
-      toast("Escuchando... dime qué buscas");
     };
 
     // Camera barcode lookup

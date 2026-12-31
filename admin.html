@@ -139,50 +139,44 @@
 
       <!-- TAB: CONFIG -->
       <section id="tab-cfg" class="hide">
-        <div class="card" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <h3 style="margin:0;font-size:15px;">🤖 Activar IA (Gemini Gratis)</h3>
-            <span class="pill amber" id="ai-pill">Motor Local</span>
-          </div>
-          <div style="font-size:12px;color:var(--muted);"><b>Opción fácil (para probar en este celular/PC):</b> pega tu clave gratuita de <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--brand);font-weight:700;">Google AI Studio ↗</a>. Solo se guarda en <b>este navegador</b>, nunca se sube a GitHub.</div>
-          <input id="ai-gemini-key" class="input mono" type="password" placeholder="Pega aquí tu clave (empieza por AIza...)" autocomplete="off" />
-          <div style="display:flex;gap:8px;">
-            <button type="button" class="btn primary sm" id="ai-save" style="flex:1;">Guardar y activar IA</button>
-            <button type="button" class="btn rose sm" id="ai-clear">Borrar</button>
-          </div>
-          <details style="margin-top:4px;font-size:12px;color:var(--muted);">
-            <summary style="cursor:pointer;font-weight:700;">Avanzado: URL de Cloudflare Worker (para clientes públicos)</summary>
-            <div style="display:grid;gap:6px;margin-top:8px;">
-              <div>Si ya publicaste <code>worker/chat-worker.js</code>, pega la URL aquí para no usar la clave directa en el navegador.</div>
-              <input id="ai-url" class="input mono" placeholder="https://bella-jho-chat.tu-usuario.workers.dev" />
-              <input id="ai-secret" class="input mono" type="password" placeholder="ADMIN_SECRET del Worker (opcional)" />
-            </div>
-          </details>
-        </div>
         <div class="card" style="margin-bottom:12px;display:flex;flex-direction:column;gap:10px;">
-          <h2 style="margin:0;font-size:17px;">☀️ / 🌙 Informes del Día</h2>
+          <h2 style="margin:0;font-size:17px;">Ajustes</h2>
           <div id="briefing-box" style="display:grid;gap:8px;"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);">
+            <div>
+              <b style="font-size:13.5px;">Asistente IA</b>
+              <div style="font-size:11.5px;color:var(--muted);">Recomendaciones y consultas de inventario</div>
+            </div>
+            <span class="pill amber" id="ai-pill">Local</span>
+          </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn primary sm" id="export-csv">⬇️ Exportar inventario CSV</button>
-            <button type="button" class="btn rose sm" id="logout-btn">Cerrar sesión</button>
+            <button type="button" class="btn primary sm" id="export-csv" style="flex:1;">⬇️ Exportar CSV</button>
+            <button type="button" class="btn rose sm" id="logout-btn" style="flex:1;">Cerrar sesión</button>
           </div>
         </div>
-        <div class="card" style="display:flex;flex-direction:column;gap:8px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <h3 style="margin:0;font-size:15px;">☁️ Conexión Firebase (Firestore + Auth)</h3>
-            <span class="pill amber" id="fb-pill">Modo Demo Local</span>
+        <details class="card" style="padding:10px 14px;">
+          <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--muted);">Opciones avanzadas</summary>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+            <input id="ai-gemini-key" class="input mono" type="password" placeholder="Clave API (AIza...)" autocomplete="off" />
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="btn primary sm" id="ai-save" style="flex:1;">Guardar clave</button>
+              <button type="button" class="btn rose sm" id="ai-clear">Borrar</button>
+            </div>
+            <input id="ai-url" class="input mono" placeholder="URL Worker (opcional)" />
+            <input id="ai-secret" class="input mono" type="password" placeholder="ADMIN_SECRET (opcional)" />
+            <hr style="border:0;border-top:1px solid var(--line);width:100%;" />
+            <span class="pill amber" id="fb-pill" style="align-self:flex-start;">Demo Local</span>
+            <input id="fb-apiKey" class="input mono" placeholder="Firebase apiKey" />
+            <input id="fb-projectId" class="input mono" placeholder="Firebase projectId" />
+            <input id="fb-authDomain" class="input mono" placeholder="Firebase authDomain" />
+            <input id="fb-appId" class="input mono" placeholder="Firebase appId" />
+            <button type="button" class="btn teal sm" id="fb-save">Guardar Firebase</button>
           </div>
-          <div style="font-size:12px;color:var(--muted);">Pega las credenciales de tu proyecto Firebase para activar sincronización en la nube y login con Google. Las reglas listas están en <code>firestore.rules</code>.</div>
-          <input id="fb-apiKey" class="input mono" placeholder="apiKey" />
-          <input id="fb-projectId" class="input mono" placeholder="projectId" />
-          <input id="fb-authDomain" class="input mono" placeholder="authDomain (ej. tu-proyecto.firebaseapp.com)" />
-          <input id="fb-appId" class="input mono" placeholder="appId" />
-          <button type="button" class="btn teal sm" id="fb-save">Guardar credenciales Firebase</button>
-        </div>
+        </details>
       </section>
     </main>
 
-    <!-- Admin Voice/Text Assistant FAB -->
+    <!-- Admin Assistant FAB -->
     <button type="button" class="chat-fab" id="adm-fab">🤖 Asistente</button>
 
     <!-- Bottom Nav -->
@@ -191,17 +185,17 @@
       <button type="button" class="nav-it" data-tab="orders"><span class="ic">📦</span><span>Pedidos</span><span class="nav-badge" id="nav-ord-badge">0</span></button>
       <button type="button" class="nav-it" data-tab="inv"><span class="ic">📋</span><span>Inventario</span></button>
       <button type="button" class="nav-it" data-tab="stats"><span class="ic">📈</span><span>Stats</span></button>
-      <button type="button" class="nav-it" data-tab="cfg"><span class="ic">⚙️</span><span>Config</span></button>
+      <button type="button" class="nav-it" data-tab="cfg"><span class="ic">⚙️</span><span>Ajustes</span></button>
     </nav>
   </div>
 
-  <!-- Asistente Admin Modal (Voz + Texto) -->
+  <!-- Asistente Admin Modal -->
   <div class="modal-bg" id="adm-modal" role="dialog" aria-modal="true">
     <div class="sheet" style="max-height:86vh;">
       <div class="sheet-hd">
         <div>
           <h3>🤖 Asistente Administrador</h3>
-          <div style="font-size:11px;color:var(--muted);">Inventario real, márgenes, bodega y caja (voz + texto)</div>
+          <div style="font-size:11px;color:var(--muted);">Inventario real, márgenes, bodega y caja</div>
         </div>
         <button type="button" class="x-btn" id="adm-close">&times;</button>
       </div>
@@ -215,7 +209,6 @@
         <div class="chat-log" id="adm-log"></div>
       </div>
       <form class="chat-foot" id="adm-form">
-        <button type="button" class="btn icon" id="adm-mic" title="Hablar (es-CO)">🎙️</button>
         <input class="input" id="adm-input" placeholder="Ej: ¿qué falta en vitrina? o pasa 5 Karité..." autocomplete="off" />
         <button type="submit" class="btn primary sm">Enviar</button>
       </form>
@@ -550,9 +543,6 @@
         admLog.appendChild(b);
       }
       admLog.scrollTop = admLog.scrollHeight;
-      if (role === "bot" && "speechSynthesis" in window && actionBtn === undefined) {
-        try { const u = new SpeechSynthesisUtterance(text); u.lang = "es-CO"; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
-      }
     }
     function runAdminAI(qRaw) {
       const q = norm(qRaw);
@@ -655,6 +645,8 @@
         addAdmMsg("bot", data.reply || "Sin respuesta.", act);
       } catch (e) {
         typing.remove();
+        toast("Error IA: " + String(e.message || e).slice(0, 60));
+        console.warn("Admin AI error:", e);
         runAdminAI(qRaw);
       }
     }
@@ -669,20 +661,6 @@
       $("adm-input").value = "";
       addAdmMsg("usr", v);
       askAdminAI(v);
-    };
-    // Voice input (Web Speech API es-CO)
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    $("adm-mic").onclick = () => {
-      if (!SR) { toast("Tu navegador no soporta voz"); return; }
-      const rec = new SR();
-      rec.lang = "es-CO";
-      rec.onresult = e => {
-        const txt = e.results[0][0].transcript;
-        addAdmMsg("usr", txt);
-        askAdminAI(txt);
-      };
-      rec.start();
-      toast("Escuchando... habla ahora");
     };
 
     // Live sync from index.html orders!
