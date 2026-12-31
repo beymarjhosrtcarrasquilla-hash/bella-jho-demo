@@ -1037,39 +1037,21 @@
       const realVals = buckets.map(b => b.val);
       const n = realVals.length;
       const nonZero = realVals.filter(v => v > 0);
-      const avgBucket = nonZero.length ? Math.round(nonZero.reduce((a, b) => a + b, 0) / nonZero.length) : 0;
+      const sumReal = realVals.reduce((a, b) => a + b, 0);
+      const avgBucket = nonZero.length ? Math.round(sumReal / nonZero.length) : 0;
 
-      // Baseline & rolling projection that ALWAYS stays visible alongside Real across the full timeline
-      const projKey = `${statsMode}_${statsMode === "1" ? statsDayOffset : (statsMode === "week" ? statsWeekOffset : Math.round(startMs / 86400000))}`;
-      let savedSnaps = {};
-      try { savedSnaps = JSON.parse(localStorage.getItem("bj_v2_proj_snaps") || "{}") || {}; } catch {}
-
-      const histProj = [];
+      // Cumulative curves make rises immediately unmistakable and let a single big sale show its real impact vs. expected pace
+      const realCum = [];
+      let acc = 0;
       for (let i = 0; i < n; i++) {
-        const prior = realVals.slice(0, i);
-        const priorNZ = prior.filter(v => v > 0);
-        if (priorNZ.length === 0) {
-          histProj.push(avgBucket);
-        } else if (priorNZ.length === 1) {
-          histProj.push(Math.round(priorNZ[0]));
-        } else {
-          const k = prior.length;
-          const mx = (k - 1) / 2;
-          const my = prior.reduce((a, b) => a + b, 0) / k;
-          let num = 0, den = 0;
-          for (let j = 0; j < k; j++) { num += (j - mx) * (prior[j] - my); den += (j - mx) * (j - mx); }
-          const sl = den ? (num / den) * 0.45 : 0;
-          histProj.push(Math.max(0, Math.round(prior[k - 1] * 0.5 + my * 0.5 + sl)));
-        }
+        acc += realVals[i];
+        realCum.push(acc);
       }
-      // Keep the earliest recorded projection curve per period so incoming sales never erase it
-      if (!Array.isArray(savedSnaps[projKey]) || savedSnaps[projKey].length !== n || savedSnaps[projKey].every(v => v === 0)) {
-        if (histProj.some(v => v > 0)) {
-          savedSnaps[projKey] = histProj;
-          try { localStorage.setItem("bj_v2_proj_snaps", JSON.stringify(savedSnaps)); } catch {}
-        }
-      }
-      const projHistLine = Array.isArray(savedSnaps[projKey]) && savedSnaps[projKey].length === n ? savedSnaps[projKey] : histProj;
+
+      // Projection baseline (stored in v3 key so old inflated v2 snapshots are discarded)
+      const projKey = `${statsMode}_${statsMode === "1" ? statsDayOffset : (statsMode === "week" ? statsWeekOffset : (statsMode === "month" ? statsMonthOffset : (statsMode === "year" ? statsYearOffset : Math.round(startMs / 86400000))))}`;
+      let savedSnaps = {};
+      try { savedSnaps = JSON.parse(localStorage.getItem("bj_v3_proj_snaps") || "{}") || {}; } catch {}
 
       // Seasonal & day-of-week cycle factor (Colombia retail cosmetics/miscelánea)
       const monthFactors = [0.85, 0.92, 0.98, 1.00, 1.22, 1.05, 0.96, 1.02, 1.15, 1.06, 1.12, 1.30];
@@ -1080,58 +1062,70 @@
       const cycleMult = Math.round(seasonFactor * dowFactor * 100) / 100;
       const monthName = refDate.toLocaleDateString("es-CO", { month: "short" });
 
-      // Future forecast (3 steps ahead)
-      const projCount = 3;
-      let slope = 0;
-      if (nonZero.length >= 2) {
-        const mx = (n - 1) / 2;
-        const my = realVals.reduce((a, b) => a + b, 0) / n;
-        let num = 0, den = 0;
-        for (let i = 0; i < n; i++) { num += (i - mx) * (realVals[i] - my); den += (i - mx) * (i - mx); }
-        slope = den ? (num / den) * 0.5 : 0;
+      // Build expected cumulative pace line anchored to actual baseline (never artificially inflated by empty closed hours)
+      const stepTarget = sumReal > 0 ? Math.round((sumReal / Math.max(1, n)) * cycleMult) : 0;
+      const computedProj = [];
+      for (let i = 0; i < n; i++) {
+        computedProj.push(Math.round(stepTarget * (i + 1)));
       }
-      const lastReal = realVals[n - 1] || 0;
-      const anchor = lastReal > 0 ? lastReal : avgBucket;
+      // Save the first non-zero projection baseline for this period so future sales compare against it without erasing it
+      if (!Array.isArray(savedSnaps[projKey]) || savedSnaps[projKey].length !== n || savedSnaps[projKey].every(v => v === 0)) {
+        if (computedProj.some(v => v > 0)) {
+          savedSnaps[projKey] = computedProj;
+          try { localStorage.setItem("bj_v3_proj_snaps", JSON.stringify(savedSnaps)); } catch {}
+        }
+      }
+      const projHistLine = Array.isArray(savedSnaps[projKey]) && savedSnaps[projKey].length === n ? savedSnaps[projKey] : computedProj;
+
+      // Determine the last bucket with activity so future forecast starts smoothly from the current real total
+      let lastActiveIdx = -1;
+      for (let i = n - 1; i >= 0; i--) { if (realVals[i] > 0) { lastActiveIdx = i; break; } }
+      const pacePerBucket = lastActiveIdx >= 0 ? (sumReal / (lastActiveIdx + 1)) : avgBucket;
+      const projCount = 2;
       const projFuture = [];
       for (let k = 1; k <= projCount; k++) {
-        projFuture.push(Math.max(0, Math.round((anchor + slope * k) * cycleMult)));
+        projFuture.push(Math.max(sumReal, Math.round(sumReal + pacePerBucket * k * 0.75 * cycleMult)));
       }
-      const fullProjLine = [...projHistLine, ...projFuture];
-
-      // Variance / Margin vs. Projection over active period
-      const sumReal = realVals.reduce((a, b) => a + b, 0);
-      const sumProj = projHistLine.reduce((a, b) => a + b, 0);
-      const diff = sumReal - sumProj;
-      const pct = sumProj > 0 ? Math.round((diff / sumProj) * 100) : 0;
+      const projEndTotal = projHistLine[n - 1] || 0;
+      const diff = sumReal - projEndTotal;
+      const pct = projEndTotal > 0 ? Math.round((diff / projEndTotal) * 100) : 0;
       const diffColor = diff >= 0 ? "#10b981" : "#f59e0b";
       const diffSign = diff >= 0 ? "+" : "";
       const projNext = projFuture[0] || 0;
 
-      const maxVal = Math.max(1000, ...realVals, ...fullProjLine);
+      const maxVal = Math.max(1000, ...realCum, ...projHistLine, ...projFuture);
       const peakReal = Math.max(0, ...realVals);
+      const fmtCompact = v => {
+        if (v >= 1000000) return "$" + (v / 1000000).toFixed(v % 1000000 === 0 ? 0 : 1) + "M";
+        if (v >= 1000) return "$" + Math.round(v / 1000) + "k";
+        return "$" + v;
+      };
       if (badge) {
-        badge.textContent = sumProj > 0
+        badge.textContent = projEndTotal > 0
           ? `Margen: ${diffSign}${pct}% vs. proy.`
-          : (peakReal > 0 ? `Pico: ${cop(peakReal)}` : "Sin ventas");
+          : (sumReal > 0 ? `Total: ${cop(sumReal)}` : "Sin ventas");
       }
 
-      const W = 360, H = 152, PL = 12, PR = 12, PT = 14, PB = 26;
+      const W = 360, H = 160, PL = 42, PR = 12, PT = 14, PB = 26;
       const cw = W - PL - PR;
       const ch = H - PT - PB;
       const totalPts = n + projCount;
       const xAt = i => PL + (i / Math.max(1, totalPts - 1)) * cw;
       const yAt = v => PT + ch - (v / maxVal) * ch;
 
-      const realPts = realVals.map((v, i) => [xAt(i), yAt(v)]);
+      const realPts = realCum.map((v, i) => [xAt(i), yAt(v)]);
       const linePath = realPts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
       const areaPath = `${linePath} L${realPts[n - 1][0].toFixed(1)},${(PT + ch).toFixed(1)} L${realPts[0][0].toFixed(1)},${(PT + ch).toFixed(1)} Z`;
 
+      const fullProjLine = [...projHistLine, ...projFuture];
       const projAllPts = fullProjLine.map((v, i) => [xAt(i), yAt(v)]);
       const projPath = projAllPts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
 
       const gridLines = [0, 0.5, 1].map(f => {
         const y = (PT + ch - f * ch).toFixed(1);
-        return `<line x1="${PL}" y1="${y}" x2="${W - PR}" y2="${y}" stroke="currentColor" stroke-opacity="0.1" stroke-dasharray="3,4" />`;
+        const label = fmtCompact(Math.round(maxVal * f));
+        return `<line x1="${PL}" y1="${y}" x2="${W - PR}" y2="${y}" stroke="currentColor" stroke-opacity="0.1" stroke-dasharray="3,4" />` +
+          `<text x="${PL - 6}" y="${Number(y) + 3}" text-anchor="end" font-size="8.5" fill="currentColor" fill-opacity="0.6">${label}</text>`;
       }).join("");
 
       const xLabels = buckets.map((b, i) => {
@@ -1140,10 +1134,10 @@
       }).join("") + `<text x="${xAt(totalPts - 1).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="9" font-weight="700" fill="#14b8a6">Proy.</text>`;
 
       const dots = realPts.map((p, i) => {
-        const dBucket = realVals[i] - (projHistLine[i] || 0);
-        return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${realVals[i] > 0 ? 3.8 : 2.2}" fill="${realVals[i] > 0 ? "#8b5cf6" : "rgba(148,163,184,0.6)"}"><title>${buckets[i].label} — Real: ${cop(realVals[i])} | Proy: ${cop(projHistLine[i] || 0)} (${dBucket >= 0 ? "+" : ""}${cop(dBucket)})</title></circle>`;
+        const dBucket = realCum[i] - (projHistLine[i] || 0);
+        return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${realVals[i] > 0 ? 4 : 2.1}" fill="${realVals[i] > 0 ? "#8b5cf6" : "rgba(148,163,184,0.55)"}"><title>${buckets[i].label} — Acum. real: ${cop(realCum[i])} (en tramo: ${cop(realVals[i])}) | Proy: ${cop(projHistLine[i] || 0)} (${dBucket >= 0 ? "+" : ""}${cop(dBucket)})</title></circle>`;
       }).join("") + projAllPts.slice(n).map((p, k) =>
-        `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.8" fill="#14b8a6"><title>Proyección +${k + 1}: ${cop(projFuture[k])}</title></circle>`
+        `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3" fill="#14b8a6"><title>Proyección +${k + 1}: ${cop(projFuture[k])}</title></circle>`
       ).join("");
 
       box.innerHTML = `
@@ -1157,20 +1151,20 @@
           ${gridLines}
           <path d="${areaPath}" fill="url(#bjAreaGrad)" />
           <path d="${projPath}" fill="none" stroke="#14b8a6" stroke-width="2.1" stroke-dasharray="5,4" stroke-linecap="round" stroke-linejoin="round" />
-          <path d="${linePath}" fill="none" stroke="#8b5cf6" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+          <path d="${linePath}" fill="none" stroke="#8b5cf6" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
           ${dots}
           ${xLabels}
         </svg>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:11px;color:var(--muted);">
           <div style="display:flex;gap:10px;align-items:center;">
             <span><b style="color:#8b5cf6;">●</b> Real (${cop(sumReal)})</span>
-            <span><b style="color:#14b8a6;">⋯</b> Proy. (${cop(sumProj)})</span>
+            <span><b style="color:#14b8a6;">⋯</b> Proy. (${cop(projEndTotal)})</span>
           </div>
           <div class="mono" style="color:${diffColor};font-weight:800;">${diffSign}${cop(diff)} (${diffSign}${pct}%)</div>
         </div>
         <div style="margin-top:4px;font-size:10.5px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-          <span>Pico real: <b style="color:var(--ink);">${cop(peakReal)}</b> · Ciclo (${monthName}): <b style="color:var(--ink);">${cycleMult}×</b></span>
-          <span>Siguiente tramo proy.: <b style="color:#14b8a6;">${cop(projNext)}</b></span>
+          <span>Pico tramo: <b style="color:var(--ink);">${cop(peakReal)}</b> · Ciclo (${monthName}): <b style="color:var(--ink);">${cycleMult}×</b></span>
+          <span>Meta sig. tramo: <b style="color:#14b8a6;">${cop(projNext)}</b></span>
         </div>`;
 
       // Predictive Pulse: Top sellers + urgent restock list
@@ -1202,7 +1196,7 @@
       window.__bjLastIntel = {
         periodo: statsMode === "1" ? "Día" : (statsMode === "week" ? "Semana" : statsMode),
         realPeriodo: sumReal,
-        proyectadoPeriodo: sumProj,
+        proyectadoPeriodo: projEndTotal,
         margenVsProyCOP: diff,
         margenVsProyPct: pct,
         proyeccionSiguienteTramo: projNext,
