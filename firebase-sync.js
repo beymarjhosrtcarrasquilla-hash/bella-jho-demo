@@ -292,10 +292,45 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "";
     const clean = String(k || "").trim();
     if (!clean) localStorage.removeItem("bj_v2_gemini_key");
     else localStorage.setItem("bj_v2_gemini_key", clean);
+    try { sessionStorage.removeItem("bj_v2_gemini_models"); } catch {}
     return clean;
   }
+  async function discoverGeminiModels(apiKey) {
+    const cached = sessionStorage.getItem("bj_v2_gemini_models");
+    if (cached) {
+      try { const arr = JSON.parse(cached); if (Array.isArray(arr) && arr.length) return arr; } catch {}
+    }
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+    if (!res.ok) {
+      let msg = "";
+      try { const ej = await res.json(); msg = ej?.error?.message || ""; } catch {}
+      throw new Error(`ListModels HTTP ${res.status}${msg ? ": " + msg.slice(0, 90) : ""}`);
+    }
+    const data = await res.json();
+    const list = (data.models || [])
+      .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
+      .map(m => String(m.name || "").replace(/^models\//, ""))
+      .filter(n => n && !/embedding|imagen|veo|tts|audio|live|gemma|bisect|robotics/i.test(n));
+
+    // Prioriza los más rápidos y gratuitos (flash-lite -> flash -> pro)
+    const score = n => {
+      let s = 0;
+      if (/flash-lite/i.test(n)) s += 50;
+      else if (/flash/i.test(n)) s += 40;
+      else if (/pro/i.test(n)) s += 10;
+      if (/preview|exp/i.test(n)) s -= 5;
+      const vm = n.match(/gemini-(\d+)(?:\.(\d+))?/i);
+      if (vm) s += Number(vm[1]) * 3 + (Number(vm[2] || 0) * 0.5);
+      return s;
+    };
+    list.sort((a, b) => score(b) - score(a));
+    if (!list.length) throw new Error("Tu clave API no tiene modelos generateContent disponibles.");
+    sessionStorage.setItem("bj_v2_gemini_models", JSON.stringify(list));
+    return list;
+  }
+
   async function callGeminiDirect(apiKey, systemPrompt, history, message) {
-    const models = ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"];
+    const models = await discoverGeminiModels(apiKey);
     const contents = [];
     if (Array.isArray(history)) {
       for (const h of history.slice(-6)) {
@@ -306,8 +341,8 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "";
     contents.push({ role: "user", parts: [{ text: String(message).slice(0, 800) }] });
 
     let lastErr = "Error desconocido";
-    for (const model of models) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    for (const model of models.slice(0, 5)) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -321,7 +356,7 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "";
         let msg = "";
         try { const ej = await res.json(); msg = ej?.error?.message || ""; } catch {}
         lastErr = `${model} HTTP ${res.status}${msg ? ": " + msg.slice(0, 90) : ""}`;
-        if (res.status === 404 || res.status === 429 || res.status === 503) continue;
+        if (res.status === 404 || res.status === 429 || res.status === 503 || res.status === 400) continue;
         throw new Error(lastErr);
       }
       const data = await res.json();
