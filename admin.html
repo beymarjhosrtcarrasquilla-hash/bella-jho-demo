@@ -338,6 +338,7 @@
     let posCart = {};
     let statsDays = 1;
     let statsMode = "1";
+    let statsDayOffset = 0;
     let statsWeekOffset = 0;
 
     function toast(msg) {
@@ -723,12 +724,25 @@
       const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6, 23, 59, 59, 999);
       return { start: mon, end: sun };
     }
+    function getDayBounds(offset) {
+      const now = new Date();
+      const s = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 0, 0, 0, 0);
+      const e = new Date(s.getFullYear(), s.getMonth(), s.getDate(), 23, 59, 59, 999);
+      return { start: s, end: e };
+    }
     function syncStatsBars() {
       const wkBar = $("stats-week-bar");
       const cuBar = $("stats-custom-bar");
-      if (wkBar) wkBar.classList.toggle("hide", statsMode !== "week");
+      const showStepBar = statsMode === "1" || statsMode === "week";
+      if (wkBar) wkBar.classList.toggle("hide", !showStepBar);
       if (cuBar) cuBar.classList.toggle("hide", statsMode !== "custom");
-      if (statsMode === "week") {
+      if (statsMode === "1") {
+        const { start } = getDayBounds(statsDayOffset);
+        $("stats-week-label").textContent = start.toLocaleDateString("es-CO", { weekday: "short", day: "2-digit", month: "short" });
+        $("stats-week-sub").textContent = statsDayOffset === 0
+          ? "Hoy"
+          : (statsDayOffset === -1 ? "Ayer" : (statsDayOffset === 1 ? "Mañana" : (statsDayOffset < 0 ? `Hace ${Math.abs(statsDayOffset)} días` : `En ${statsDayOffset} días`)));
+      } else if (statsMode === "week") {
         const { start, end } = getWeekBounds(statsWeekOffset);
         $("stats-week-label").textContent = `${fmtShort(start)} – ${fmtShort(end)}`;
         $("stats-week-sub").textContent = statsWeekOffset === 0
@@ -746,6 +760,7 @@
     document.querySelectorAll("#stats-range .chip").forEach(ch => {
       ch.onclick = () => {
         statsMode = String(ch.dataset.r || "1");
+        if (statsMode === "1") statsDayOffset = 0;
         if (statsMode === "week") statsWeekOffset = 0;
         if (statsMode !== "week" && statsMode !== "custom") statsDays = Number(statsMode) || 1;
         document.querySelectorAll("#stats-range .chip").forEach(x => x.classList.toggle("active", x === ch));
@@ -753,17 +768,26 @@
         renderStats();
       };
     });
-    $("stats-week-prev").onclick = () => { statsWeekOffset -= 1; syncStatsBars(); renderStats(); };
-    $("stats-week-next").onclick = () => { statsWeekOffset += 1; syncStatsBars(); renderStats(); };
+    $("stats-week-prev").onclick = () => {
+      if (statsMode === "1") statsDayOffset -= 1;
+      else statsWeekOffset -= 1;
+      syncStatsBars();
+      renderStats();
+    };
+    $("stats-week-next").onclick = () => {
+      if (statsMode === "1") statsDayOffset += 1;
+      else statsWeekOffset += 1;
+      syncStatsBars();
+      renderStats();
+    };
     $("stats-from").onchange = () => renderStats();
     $("stats-to").onchange = () => renderStats();
 
     function getStatsBounds() {
       const now = new Date();
       if (statsMode === "1") {
-        const s = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
-        const e = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
-        return { startMs: s, endMs: e };
+        const { start, end } = getDayBounds(statsDayOffset);
+        return { startMs: start.getTime(), endMs: end.getTime() };
       }
       if (statsMode === "week") {
         const { start, end } = getWeekBounds(statsWeekOffset);
