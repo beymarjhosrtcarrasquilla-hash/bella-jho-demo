@@ -382,12 +382,37 @@
       posCart[id] = Math.min(p.stock, (posCart[id] || 0) + 1);
       renderPosCart();
     };
+    window.admPosDec = id => {
+      if (!posCart[id]) return;
+      if (posCart[id] > 1) posCart[id] -= 1;
+      else delete posCart[id];
+      renderPosCart();
+    };
+    window.admPosInc = id => {
+      const p = products.find(x => x.id === id);
+      if (!p || p.stock <= 0) return;
+      posCart[id] = Math.min(p.stock, (posCart[id] || 0) + 1);
+      renderPosCart();
+    };
+    window.admPosRm = id => {
+      delete posCart[id];
+      renderPosCart();
+    };
     function renderPosCart() {
       const entries = Object.entries(posCart).map(([id, q]) => ({ p: products.find(x => x.id === Number(id)), q })).filter(e => e.p);
       let tot = 0, cnt = 0;
       $("pos-cart").innerHTML = entries.map(({ p, q }) => {
         tot += p.price * q; cnt += q;
-        return `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--line);"><span>${q}x ${p.name.slice(0,26)}</span><b>${cop(p.price*q)}</b></div>`;
+        return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-bottom:1px dashed var(--line);">
+          <div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.name}</div>
+          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+            <button type="button" class="btn sm" style="padding:2px 7px;font-size:12px;" onclick="admPosDec(${p.id})" title="Restar">−</button>
+            <b class="mono" style="min-width:16px;text-align:center;">${q}</b>
+            <button type="button" class="btn sm" style="padding:2px 7px;font-size:12px;" onclick="admPosInc(${p.id})" title="Sumar">+</button>
+            <b class="mono" style="color:var(--brand);min-width:58px;text-align:right;font-size:11.5px;">${cop(p.price*q)}</b>
+            <button type="button" class="btn rose sm" style="padding:2px 6px;font-size:12px;" onclick="admPosRm(${p.id})" title="Quitar">×</button>
+          </div>
+        </div>`;
       }).join("") || `<div style="color:var(--muted);">Toca un producto para agregarlo.</div>`;
       $("pos-count").textContent = cnt;
       $("pos-charge").textContent = `Cobrar ${cop(tot)}`;
@@ -545,42 +570,152 @@
         </button>`;
       }).join("") : `<div style="color:var(--muted);text-align:center;padding:12px;">Sin facturas registradas en este periodo.</div>`;
     }
-    window.openInvoiceDetail = saleId => {
+    window.openInvoiceDetail = (saleId, editMode = false) => {
       const s = sales.find(x => x.id === saleId);
       if (!s) return;
       const ref = s.invoiceId || s.id;
       const dt = new Date(s.createdAt).toLocaleString("es-CO", { dateStyle:"medium", timeStyle:"short" });
-      $("invd-title").textContent = `🧾 ${ref}`;
+      $("invd-title").textContent = editMode ? `✏️ Editar ${ref}` : `🧾 ${ref}`;
       $("invd-sub").textContent = `${dt} · ${s.source || "POS"}`;
-      const items = Array.isArray(s.items) && s.items.length ? s.items : [];
-      const itemsHtml = items.length ? items.map(it => {
-        const prod = products.find(p => p.id === Number(it.id) || (it.code && p.code === it.code)) || {};
-        const img = prod.img || "";
-        const qty = Number(it.qty) || 1;
-        const unit = Number(it.price) || Number(prod.price) || 0;
-        const sku = it.code || prod.code || (it.id ? `ID ${it.id}` : "");
-        return `<div style="display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);">
-          <div style="width:52px;height:52px;flex-shrink:0;border-radius:10px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;">
-            ${img ? `<img src="${img}" alt="${it.name || ""}" loading="lazy" style="width:100%;height:100%;object-fit:contain;padding:3px;" />` : `<span style="font-size:20px;">💄</span>`}
-          </div>
-          <div style="flex:1;min-width:0;">
-            <div style="font-weight:700;font-size:12.5px;line-height:1.25;">${it.name || prod.name || "Producto"}</div>
-            <div class="mono" style="font-size:10.5px;color:var(--muted);margin-top:2px;">${sku ? `${sku} · ` : ""}${qty} × ${cop(unit)}</div>
-          </div>
-          <b class="mono" style="color:var(--brand);font-size:12.5px;flex-shrink:0;">${cop(qty * unit)}</b>
-        </div>`;
-      }).join("") : `<div style="padding:12px;border-radius:12px;border:1px dashed var(--line);color:var(--muted);font-size:12.5px;text-align:center;">Venta resumida (${s.itemsCount || 1} u.) sin desglose de productos.</div>`;
-      $("invd-body").innerHTML =
-        `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:12px;background:var(--brand-soft);font-size:12.5px;">
-          <span><b>ID:</b> <span class="mono">${ref}</span></span>
-          <span class="badge b-ok">${s.payment || "Efectivo"}</span>
-        </div>` +
-        `<div style="display:flex;flex-direction:column;gap:7px;">${itemsHtml}</div>` +
-        `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-top:1px dashed var(--line);font-size:15px;">
-          <b>Total pagado</b>
-          <b class="mono" style="color:var(--brand);font-size:17px;">${cop(s.total)}</b>
-        </div>`;
+      const origItems = Array.isArray(s.items) && s.items.length ? s.items : [];
+
+      if (!editMode) {
+        const itemsHtml = origItems.length ? origItems.map(it => {
+          const prod = products.find(p => p.id === Number(it.id) || (it.code && p.code === it.code)) || {};
+          const img = prod.img || "";
+          const qty = Number(it.qty) || 1;
+          const unit = Number(it.price) || Number(prod.price) || 0;
+          const sku = it.code || prod.code || (it.id ? `ID ${it.id}` : "");
+          return `<div style="display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);">
+            <div style="width:52px;height:52px;flex-shrink:0;border-radius:10px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;">
+              ${img ? `<img src="${img}" alt="${it.name || ""}" loading="lazy" style="width:100%;height:100%;object-fit:contain;padding:3px;" />` : `<span style="font-size:20px;">💄</span>`}
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:700;font-size:12.5px;line-height:1.25;">${it.name || prod.name || "Producto"}</div>
+              <div class="mono" style="font-size:10.5px;color:var(--muted);margin-top:2px;">${sku ? `${sku} · ` : ""}${qty} × ${cop(unit)}</div>
+            </div>
+            <b class="mono" style="color:var(--brand);font-size:12.5px;flex-shrink:0;">${cop(qty * unit)}</b>
+          </div>`;
+        }).join("") : `<div style="padding:12px;border-radius:12px;border:1px dashed var(--line);color:var(--muted);font-size:12.5px;text-align:center;">Venta resumida (${s.itemsCount || 1} u.) sin desglose de productos.</div>`;
+        $("invd-body").innerHTML =
+          `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-radius:12px;background:var(--brand-soft);font-size:12.5px;">
+            <span><b>ID:</b> <span class="mono">${ref}</span></span>
+            <span class="badge b-ok">${s.payment || "Efectivo"}</span>
+          </div>` +
+          `<div style="display:flex;flex-direction:column;gap:7px;">${itemsHtml}</div>` +
+          `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-top:1px dashed var(--line);font-size:15px;">
+            <b>Total pagado</b>
+            <b class="mono" style="color:var(--brand);font-size:17px;">${cop(s.total)}</b>
+          </div>` +
+          `<div style="display:flex;gap:8px;margin-top:4px;">
+            <button type="button" class="btn primary sm" style="flex:1;" onclick="openInvoiceDetail('${s.id}', true)">✏️ Editar</button>
+            <button type="button" class="btn rose sm" style="flex:1;" onclick="deleteInvoiceEntry('${s.id}')">🗑️ Eliminar</button>
+          </div>`;
+        $("inv-detail-modal").classList.add("open");
+        return;
+      }
+
+      // Edit mode
+      const draftItems = origItems.map(it => ({ ...it, qty: Math.max(1, Number(it.qty) || 1), price: Number(it.price) || 0 }));
+      const renderEdit = () => {
+        const payOpts = ["Efectivo", "Nequi", "Daviplata", "Fiado"].map(p => `<option value="${p}" ${(s.payment||"Efectivo")===p?"selected":""}>${p}</option>`).join("");
+        const total = draftItems.length
+          ? draftItems.reduce((sum, it) => sum + (Number(it.qty) || 0) * (Number(it.price) || 0), 0)
+          : Number($("invd-manual-tot")?.value ?? s.total);
+        const listHtml = draftItems.length ? draftItems.map((it, idx) => {
+          const prod = products.find(p => p.id === Number(it.id) || (it.code && p.code === it.code)) || {};
+          const img = prod.img || "";
+          return `<div style="display:flex;align-items:center;gap:8px;padding:7px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);">
+            <div style="width:42px;height:42px;flex-shrink:0;border-radius:9px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;">
+              ${img ? `<img src="${img}" alt="" style="width:100%;height:100%;object-fit:contain;padding:2px;" />` : `<span style="font-size:16px;">💄</span>`}
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:700;font-size:12px;line-height:1.2;">${it.name || prod.name || "Producto"}</div>
+              <div class="mono" style="font-size:10.5px;color:var(--muted);">${cop(it.price)} c/u</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+              <button type="button" class="btn sm" style="padding:4px 8px;" data-ed-dec="${idx}">-</button>
+              <b class="mono" style="min-width:18px;text-align:center;">${it.qty}</b>
+              <button type="button" class="btn sm" style="padding:4px 8px;" data-ed-inc="${idx}">+</button>
+              <button type="button" class="btn rose sm" style="padding:4px 7px;" data-ed-rm="${idx}" title="Quitar">×</button>
+            </div>
+          </div>`;
+        }).join("") : `<div><label style="font-size:11.5px;color:var(--muted);font-weight:700;">Total venta ($)</label><input id="invd-manual-tot" class="input mono" type="number" min="0" value="${Number(s.total)||0}" /></div>`;
+        $("invd-body").innerHTML =
+          `<div>
+            <label style="font-size:11.5px;color:var(--muted);font-weight:700;display:block;margin-bottom:4px;">Medio de pago</label>
+            <select id="invd-pay" class="input">${payOpts}</select>
+          </div>` +
+          `<div style="display:flex;flex-direction:column;gap:7px;">${listHtml}</div>` +
+          `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-top:1px dashed var(--line);font-size:14.5px;">
+            <b>Nuevo total</b>
+            <b class="mono" id="invd-edit-tot" style="color:var(--brand);">${cop(total)}</b>
+          </div>` +
+          `<div style="display:flex;gap:8px;">
+            <button type="button" class="btn sm" style="flex:1;" onclick="openInvoiceDetail('${s.id}', false)">Cancelar</button>
+            <button type="button" class="btn primary sm" style="flex:1;" id="invd-save">💾 Guardar cambios</button>
+          </div>`;
+        $("invd-body").querySelectorAll("[data-ed-dec]").forEach(b => b.onclick = () => {
+          const i = Number(b.dataset.edDec);
+          if (draftItems[i].qty > 1) draftItems[i].qty -= 1;
+          renderEdit();
+        });
+        $("invd-body").querySelectorAll("[data-ed-inc]").forEach(b => b.onclick = () => {
+          const i = Number(b.dataset.edInc);
+          draftItems[i].qty += 1;
+          renderEdit();
+        });
+        $("invd-body").querySelectorAll("[data-ed-rm]").forEach(b => b.onclick = () => {
+          const i = Number(b.dataset.edRm);
+          draftItems.splice(i, 1);
+          renderEdit();
+        });
+        $("invd-save").onclick = () => {
+          const newPay = $("invd-pay").value;
+          const newTotal = origItems.length
+            ? draftItems.reduce((sum, it) => sum + (Number(it.qty) || 0) * (Number(it.price) || 0), 0)
+            : Math.max(0, Number($("invd-manual-tot")?.value) || 0);
+          // Adjust vitrina stock by delta (oldQty - newQty)
+          if (origItems.length) {
+            const oldMap = new Map(origItems.map(it => [Number(it.id), Number(it.qty) || 0]));
+            const newMap = new Map(draftItems.map(it => [Number(it.id), Number(it.qty) || 0]));
+            const ids = new Set([...oldMap.keys(), ...newMap.keys()]);
+            ids.forEach(pid => {
+              if (!pid) return;
+              const delta = (oldMap.get(pid) || 0) - (newMap.get(pid) || 0);
+              if (!delta) return;
+              const cur = products.find(pp => pp.id === pid);
+              if (cur) S.updateProduct(pid, { stock: Math.max(0, (cur.stock || 0) + delta) });
+            });
+          }
+          S.updateSale(s.id, { payment: newPay, items: origItems.length ? draftItems : [], total: newTotal });
+          products = S.getProducts();
+          sales = S.getSales();
+          renderAll();
+          toast(`Factura ${ref} actualizada`);
+          openInvoiceDetail(s.id, false);
+        };
+      };
+      renderEdit();
       $("inv-detail-modal").classList.add("open");
+    };
+    window.deleteInvoiceEntry = saleId => {
+      const s = sales.find(x => x.id === saleId);
+      if (!s) return;
+      const ref = s.invoiceId || s.id;
+      if (!confirm(`¿Eliminar la factura ${ref} (${cop(s.total)})? Si tiene productos detallados, se devolverán a vitrina.`)) return;
+      const removed = S.deleteSale(saleId);
+      if (removed && Array.isArray(removed.items) && removed.items.length) {
+        removed.items.forEach(it => {
+          const cur = products.find(pp => pp.id === Number(it.id));
+          if (cur) S.updateProduct(cur.id, { stock: (cur.stock || 0) + (Number(it.qty) || 0) });
+        });
+      }
+      $("inv-detail-modal").classList.remove("open");
+      products = S.getProducts();
+      sales = S.getSales();
+      renderAll();
+      toast(`Factura ${ref} eliminada`);
     };
     $("invd-close").onclick = () => $("inv-detail-modal").classList.remove("open");
     $("inv-detail-modal").onclick = e => { if (e.target === $("inv-detail-modal")) $("inv-detail-modal").classList.remove("open"); };
@@ -800,13 +935,48 @@
       $("adm-draft-meta").textContent = `· ${count} u. · ${cop(total)} · ${d.payment || "Efectivo"}`;
     }
     function buildDraftPreview(d) {
-      const { total } = draftTotals(d);
       const box = document.createElement("div");
       box.className = "chat-card-box";
-      box.innerHTML =
-        `<div class="cc-hd"><span>🧾 ${d.id} (en curso)</span><span>${d.payment || "Efectivo"}</span></div>` +
-        d.items.map(x => `<div class="cc-row"><span>${x.qty}× [${x.code || ("ID " + x.productId)}] ${x.name}</span><span>${cop((Number(x.price)||0)*x.qty)}</span></div>`).join("") +
-        `<div class="cc-tot"><span>Total acumulado</span><span>${cop(total)}</span></div>`;
+      const render = () => {
+        const cur = loadDraft();
+        if (!cur || !cur.items.length || cur.id !== d.id) {
+          box.innerHTML = `<div class="cc-hd"><span>🧾 ${d.id}</span><span style="color:var(--muted);">Cerrada</span></div>`;
+          return;
+        }
+        const { total } = draftTotals(cur);
+        box.innerHTML =
+          `<div class="cc-hd"><span>🧾 ${cur.id} (en curso)</span><span>${cur.payment || "Efectivo"}</span></div>` +
+          cur.items.map(x => `<div class="cc-row" style="align-items:center;">
+            <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">[${x.code || ("ID " + x.productId)}] ${x.name}</span>
+            <span style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+              <button type="button" class="btn sm" style="padding:2px 6px;font-size:11px;" data-dr-dec="${x.productId}">−</button>
+              <b class="mono">${x.qty}</b>
+              <button type="button" class="btn sm" style="padding:2px 6px;font-size:11px;" data-dr-inc="${x.productId}">+</button>
+              <b class="mono" style="min-width:52px;text-align:right;color:var(--ink);">${cop((Number(x.price)||0)*x.qty)}</b>
+              <button type="button" class="btn rose sm" style="padding:2px 6px;font-size:11px;" data-dr-rm="${x.productId}" title="Quitar">×</button>
+            </span>
+          </div>`).join("") +
+          `<div class="cc-tot"><span>Total acumulado</span><span>${cop(total)}</span></div>`;
+        box.querySelectorAll("[data-dr-dec]").forEach(b => b.onclick = () => {
+          const dd = loadDraft(); if (!dd) return;
+          const pid = Number(b.dataset.drDec);
+          const idx = dd.items.findIndex(i => i.productId === pid);
+          if (idx >= 0) { if (dd.items[idx].qty > 1) dd.items[idx].qty -= 1; else dd.items.splice(idx, 1); saveDraft(dd); render(); }
+        });
+        box.querySelectorAll("[data-dr-inc]").forEach(b => b.onclick = () => {
+          const dd = loadDraft(); if (!dd) return;
+          const pid = Number(b.dataset.drInc);
+          const it = dd.items.find(i => i.productId === pid);
+          if (it) { it.qty += 1; saveDraft(dd); render(); }
+        });
+        box.querySelectorAll("[data-dr-rm]").forEach(b => b.onclick = () => {
+          const dd = loadDraft(); if (!dd) return;
+          const pid = Number(b.dataset.drRm);
+          dd.items = dd.items.filter(i => i.productId !== pid);
+          saveDraft(dd); render();
+        });
+      };
+      render();
       return box;
     }
     function finalizeDraftInvoice(paymentOverride) {

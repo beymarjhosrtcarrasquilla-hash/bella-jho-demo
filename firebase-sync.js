@@ -274,6 +274,41 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
     return s;
   }
 
+  function updateSale(saleId, patch) {
+    const sales = getSales();
+    const idx = sales.findIndex(x => x.id === saleId);
+    if (idx < 0) return null;
+    const prev = sales[idx];
+    const items = Array.isArray(patch.items) ? patch.items : (prev.items || []);
+    const next = {
+      ...prev,
+      ...patch,
+      items,
+      itemsCount: items.length ? items.reduce((a, b) => a + (Number(b.qty) || 0), 0) : (patch.itemsCount ?? prev.itemsCount ?? 1),
+      updatedAt: new Date().toISOString()
+    };
+    sales[idx] = next;
+    writeJSON(KEYS.sales, sales);
+    broadcast("sales", sales);
+    if (fbState.db && fbState.ready) {
+      try { fbState.db.collection("sales").doc(saleId).set(next, { merge: true }); } catch (e) {}
+    }
+    return next;
+  }
+
+  function deleteSale(saleId) {
+    const sales = getSales();
+    const idx = sales.findIndex(x => x.id === saleId);
+    if (idx < 0) return null;
+    const [removed] = sales.splice(idx, 1);
+    writeJSON(KEYS.sales, sales);
+    broadcast("sales", sales);
+    if (fbState.db && fbState.ready) {
+      try { fbState.db.collection("sales").doc(saleId).delete(); } catch (e) {}
+    }
+    return removed;
+  }
+
   // Optional Firebase live initialization (only if SDK loaded and apiKey present)
   const fbState = { ready: false, mode: "local", db: null, auth: null, user: null, error: null };
   function hasFirebaseConfig() {
@@ -438,7 +473,7 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
     getProducts, saveProducts, updateProduct,
     getInternal, saveInternal, transferBodegaToTienda,
     getOrders, createOrder, updateOrderStatus, updateOrderPayment,
-    getSales, recordSale,
+    getSales, recordSale, updateSale, deleteSale,
     getTheme, applyTheme
   };
 })();
