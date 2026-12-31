@@ -129,10 +129,29 @@
             <h2 style="margin:0;font-size:17px;">📈 Estadísticas y Caja</h2>
             <div class="chips" id="stats-range" style="padding:0;">
               <button type="button" class="chip active" data-r="1">Hoy</button>
-              <button type="button" class="chip" data-r="7">7 días</button>
+              <button type="button" class="chip" data-r="week">Semana</button>
               <button type="button" class="chip" data-r="30">30 días</button>
               <button type="button" class="chip" data-r="365">Todo</button>
+              <button type="button" class="chip" data-r="custom">Rango</button>
             </div>
+          </div>
+          <div id="stats-week-bar" class="hide" style="margin-top:10px;padding:8px 10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <button type="button" class="btn sm" id="stats-week-prev">‹ Anterior</button>
+            <div style="text-align:center;min-width:0;">
+              <div id="stats-week-label" style="font-size:12.5px;font-weight:800;white-space:nowrap;">Esta semana</div>
+              <div id="stats-week-sub" style="font-size:10.5px;color:var(--muted);"></div>
+            </div>
+            <button type="button" class="btn sm" id="stats-week-next">Siguiente ›</button>
+          </div>
+          <div id="stats-custom-bar" class="hide" style="margin-top:10px;padding:8px 10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+            <label style="flex:1;min-width:130px;display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:700;color:var(--muted);">
+              Desde
+              <input type="date" id="stats-from" class="input" style="padding:6px 8px;font-size:12.5px;" />
+            </label>
+            <label style="flex:1;min-width:130px;display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:700;color:var(--muted);">
+              Hasta
+              <input type="date" id="stats-to" class="input" style="padding:6px 8px;font-size:12.5px;" />
+            </label>
           </div>
           <div class="kpi-grid" style="margin-top:12px;" id="stats-kpis"></div>
         </div>
@@ -692,25 +711,101 @@
     $("prod-edit-modal").onclick = e => { if (e.target === $("prod-edit-modal")) $("prod-edit-modal").classList.remove("open"); };
 
     // Stats
+    let statsMode = "1";
+    let statsWeekOffset = 0;
+    const fmtYmd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const fmtShort = d => d.toLocaleDateString("es-CO", { day: "2-digit", month: "short" });
+    function getWeekBounds(offset) {
+      const now = new Date();
+      const day = now.getDay(); // 0=Sun..6=Sat
+      const diffToMon = (day === 0 ? -6 : 1 - day) + offset * 7;
+      const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon, 0, 0, 0, 0);
+      const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6, 23, 59, 59, 999);
+      return { start: mon, end: sun };
+    }
+    function syncStatsBars() {
+      const wkBar = $("stats-week-bar");
+      const cuBar = $("stats-custom-bar");
+      if (wkBar) wkBar.classList.toggle("hide", statsMode !== "week");
+      if (cuBar) cuBar.classList.toggle("hide", statsMode !== "custom");
+      if (statsMode === "week") {
+        const { start, end } = getWeekBounds(statsWeekOffset);
+        $("stats-week-label").textContent = `${fmtShort(start)} – ${fmtShort(end)}`;
+        $("stats-week-sub").textContent = statsWeekOffset === 0
+          ? "Esta semana"
+          : (statsWeekOffset === -1 ? "Semana anterior" : (statsWeekOffset === 1 ? "Próxima semana" : (statsWeekOffset < 0 ? `Hace ${Math.abs(statsWeekOffset)} semanas` : `En ${statsWeekOffset} semanas`)));
+      }
+      if (statsMode === "custom") {
+        if (!$("stats-from").value) {
+          const d0 = new Date(); d0.setDate(d0.getDate() - 6);
+          $("stats-from").value = fmtYmd(d0);
+        }
+        if (!$("stats-to").value) $("stats-to").value = fmtYmd(new Date());
+      }
+    }
     document.querySelectorAll("#stats-range .chip").forEach(ch => {
       ch.onclick = () => {
-        statsDays = Number(ch.dataset.r);
+        statsMode = String(ch.dataset.r || "1");
+        if (statsMode === "week") statsWeekOffset = 0;
+        if (statsMode !== "week" && statsMode !== "custom") statsDays = Number(statsMode) || 1;
         document.querySelectorAll("#stats-range .chip").forEach(x => x.classList.toggle("active", x === ch));
+        syncStatsBars();
         renderStats();
       };
     });
+    $("stats-week-prev").onclick = () => { statsWeekOffset -= 1; syncStatsBars(); renderStats(); };
+    $("stats-week-next").onclick = () => { statsWeekOffset += 1; syncStatsBars(); renderStats(); };
+    $("stats-from").onchange = () => renderStats();
+    $("stats-to").onchange = () => renderStats();
+
+    function getStatsBounds() {
+      const now = new Date();
+      if (statsMode === "1") {
+        const s = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
+        const e = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
+        return { startMs: s, endMs: e };
+      }
+      if (statsMode === "week") {
+        const { start, end } = getWeekBounds(statsWeekOffset);
+        return { startMs: start.getTime(), endMs: end.getTime() };
+      }
+      if (statsMode === "custom") {
+        const fRaw = $("stats-from").value;
+        const tRaw = $("stats-to").value;
+        let startMs = fRaw ? new Date(fRaw + "T00:00:00").getTime() : 0;
+        let endMs = tRaw ? new Date(tRaw + "T23:59:59.999").getTime() : Date.now();
+        if (startMs > endMs) {
+          const tmp = startMs;
+          startMs = new Date((tRaw || fmtYmd(now)) + "T00:00:00").getTime();
+          endMs = new Date((fRaw || fmtYmd(now)) + "T23:59:59.999").getTime();
+          if (startMs > endMs) endMs = tmp;
+        }
+        return { startMs, endMs };
+      }
+      const days = Number(statsMode) || 30;
+      return { startMs: Date.now() - days * 86400000, endMs: Date.now() + 86400000 };
+    }
     function renderStats() {
-      const cut = Date.now() - statsDays * 86400000;
-      const rows = sales.filter(s => new Date(s.createdAt).getTime() >= cut);
+      syncStatsBars();
+      const { startMs, endMs } = getStatsBounds();
+      const rows = sales.filter(s => {
+        const t = new Date(s.createdAt).getTime();
+        return t >= startMs && t <= endMs;
+      });
       const total = rows.reduce((a, b) => a + b.total, 0);
       const avg = rows.length ? Math.round(total / rows.length) : 0;
       const byPay = {};
       rows.forEach(r => { byPay[r.payment] = (byPay[r.payment] || 0) + r.total; });
+      const ordersInRange = orders.filter(o => {
+        if (!o.createdAt) return true;
+        const t = new Date(o.createdAt).getTime();
+        return isNaN(t) || (t >= startMs && t <= endMs);
+      }).length;
       $("stats-kpis").innerHTML = `
         <div class="kpi"><div class="l">Ingresos</div><div class="v" style="color:var(--brand);">${cop(total)}</div></div>
         <div class="kpi"><div class="l">Ventas</div><div class="v">${rows.length}</div></div>
         <div class="kpi"><div class="l">Ticket prom.</div><div class="v">${cop(avg)}</div></div>
-        <div class="kpi"><div class="l">Pedidos web</div><div class="v">${orders.length}</div></div>`;
+        <div class="kpi"><div class="l">Pedidos web</div><div class="v">${ordersInRange}</div></div>`;
       const maxV = Math.max(1, ...Object.values(byPay));
       $("stats-bars").innerHTML = Object.entries(byPay).map(([k, v]) => `
         <div>
