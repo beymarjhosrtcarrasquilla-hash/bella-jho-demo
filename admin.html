@@ -157,10 +157,17 @@
         </div>
         <div class="card" style="margin-bottom:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
-            <h3 style="margin:0;font-size:14.5px;">📉 Tendencia de ventas</h3>
+            <h3 style="margin:0;font-size:14.5px;">📉 Tendencia: Real vs. Proyección</h3>
             <span class="pill brand" id="stats-trend-badge" style="font-size:11px;">Pico: $0</span>
           </div>
           <div id="stats-chart" style="width:100%;"></div>
+        </div>
+        <div class="card" style="margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
+            <h3 style="margin:0;font-size:14.5px;">🧠 Pulso Predictivo y Reposición</h3>
+            <button type="button" class="btn sm" id="stats-copy-restock" style="font-size:11px;padding:4px 9px;">📋 Copiar lista</button>
+          </div>
+          <div id="stats-intel-box" style="display:grid;gap:10px;"></div>
         </div>
         <div class="card" style="margin-bottom:12px;">
           <h3 style="margin:0 0 10px;font-size:14.5px;">Desglose por medio de pago</h3>
@@ -858,33 +865,87 @@
       });
 
       const realVals = buckets.map(b => b.val);
+      const n = realVals.length;
       const nonZero = realVals.filter(v => v > 0);
       const avgBucket = nonZero.length ? Math.round(nonZero.reduce((a, b) => a + b, 0) / nonZero.length) : 0;
 
-      // Damped linear projection for 3 future steps
+      // Baseline & rolling projection that ALWAYS stays visible alongside Real across the full timeline
+      const projKey = `${statsMode}_${statsMode === "1" ? statsDayOffset : (statsMode === "week" ? statsWeekOffset : Math.round(startMs / 86400000))}`;
+      let savedSnaps = {};
+      try { savedSnaps = JSON.parse(localStorage.getItem("bj_v2_proj_snaps") || "{}") || {}; } catch {}
+
+      const histProj = [];
+      for (let i = 0; i < n; i++) {
+        const prior = realVals.slice(0, i);
+        const priorNZ = prior.filter(v => v > 0);
+        if (priorNZ.length === 0) {
+          histProj.push(avgBucket);
+        } else if (priorNZ.length === 1) {
+          histProj.push(Math.round(priorNZ[0]));
+        } else {
+          const k = prior.length;
+          const mx = (k - 1) / 2;
+          const my = prior.reduce((a, b) => a + b, 0) / k;
+          let num = 0, den = 0;
+          for (let j = 0; j < k; j++) { num += (j - mx) * (prior[j] - my); den += (j - mx) * (j - mx); }
+          const sl = den ? (num / den) * 0.45 : 0;
+          histProj.push(Math.max(0, Math.round(prior[k - 1] * 0.5 + my * 0.5 + sl)));
+        }
+      }
+      // Keep the earliest recorded projection curve per period so incoming sales never erase it
+      if (!Array.isArray(savedSnaps[projKey]) || savedSnaps[projKey].length !== n || savedSnaps[projKey].every(v => v === 0)) {
+        if (histProj.some(v => v > 0)) {
+          savedSnaps[projKey] = histProj;
+          try { localStorage.setItem("bj_v2_proj_snaps", JSON.stringify(savedSnaps)); } catch {}
+        }
+      }
+      const projHistLine = Array.isArray(savedSnaps[projKey]) && savedSnaps[projKey].length === n ? savedSnaps[projKey] : histProj;
+
+      // Seasonal & day-of-week cycle factor (Colombia retail cosmetics/miscelánea)
+      const monthFactors = [0.85, 0.92, 0.98, 1.00, 1.22, 1.05, 0.96, 1.02, 1.15, 1.06, 1.12, 1.30];
+      const dowFactors = [0.88, 0.92, 0.95, 0.98, 1.02, 1.14, 1.18]; // Dom..Sáb
+      const refDate = new Date(startMs);
+      const seasonFactor = monthFactors[refDate.getMonth()] || 1;
+      const dowFactor = statsMode === "1" ? (dowFactors[refDate.getDay()] || 1) : 1;
+      const cycleMult = Math.round(seasonFactor * dowFactor * 100) / 100;
+      const monthName = refDate.toLocaleDateString("es-CO", { month: "short" });
+
+      // Future forecast (3 steps ahead)
       const projCount = 3;
-      const n = realVals.length;
       let slope = 0;
       if (nonZero.length >= 2) {
-        const xs = realVals.map((_, i) => i);
         const mx = (n - 1) / 2;
         const my = realVals.reduce((a, b) => a + b, 0) / n;
         let num = 0, den = 0;
-        for (let i = 0; i < n; i++) { num += (xs[i] - mx) * (realVals[i] - my); den += (xs[i] - mx) * (xs[i] - mx); }
-        slope = den ? (num / den) * 0.55 : 0;
+        for (let i = 0; i < n; i++) { num += (i - mx) * (realVals[i] - my); den += (i - mx) * (i - mx); }
+        slope = den ? (num / den) * 0.5 : 0;
       }
       const lastReal = realVals[n - 1] || 0;
       const anchor = lastReal > 0 ? lastReal : avgBucket;
-      const projVals = [];
+      const projFuture = [];
       for (let k = 1; k <= projCount; k++) {
-        projVals.push(Math.max(0, Math.round(anchor + slope * k)));
+        projFuture.push(Math.max(0, Math.round((anchor + slope * k) * cycleMult)));
       }
-      const projNext = projVals[0] || 0;
-      const maxVal = Math.max(1000, ...realVals, ...projVals);
-      const peakReal = Math.max(0, ...realVals);
-      if (badge) badge.textContent = peakReal > 0 ? `Pico: ${cop(peakReal)}` : "Sin ventas";
+      const fullProjLine = [...projHistLine, ...projFuture];
 
-      const W = 360, H = 148, PL = 12, PR = 12, PT = 14, PB = 26;
+      // Variance / Margin vs. Projection over active period
+      const sumReal = realVals.reduce((a, b) => a + b, 0);
+      const sumProj = projHistLine.reduce((a, b) => a + b, 0);
+      const diff = sumReal - sumProj;
+      const pct = sumProj > 0 ? Math.round((diff / sumProj) * 100) : 0;
+      const diffColor = diff >= 0 ? "#10b981" : "#f59e0b";
+      const diffSign = diff >= 0 ? "+" : "";
+      const projNext = projFuture[0] || 0;
+
+      const maxVal = Math.max(1000, ...realVals, ...fullProjLine);
+      const peakReal = Math.max(0, ...realVals);
+      if (badge) {
+        badge.textContent = sumProj > 0
+          ? `Margen: ${diffSign}${pct}% vs. proy.`
+          : (peakReal > 0 ? `Pico: ${cop(peakReal)}` : "Sin ventas");
+      }
+
+      const W = 360, H = 152, PL = 12, PR = 12, PT = 14, PB = 26;
       const cw = W - PL - PR;
       const ch = H - PT - PB;
       const totalPts = n + projCount;
@@ -895,9 +956,8 @@
       const linePath = realPts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
       const areaPath = `${linePath} L${realPts[n - 1][0].toFixed(1)},${(PT + ch).toFixed(1)} L${realPts[0][0].toFixed(1)},${(PT + ch).toFixed(1)} Z`;
 
-      const projStart = realPts[n - 1];
-      const projPts = [projStart, ...projVals.map((v, k) => [xAt(n + k), yAt(v)])];
-      const projPath = projPts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+      const projAllPts = fullProjLine.map((v, i) => [xAt(i), yAt(v)]);
+      const projPath = projAllPts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
 
       const gridLines = [0, 0.5, 1].map(f => {
         const y = (PT + ch - f * ch).toFixed(1);
@@ -909,34 +969,115 @@
         return `<text x="${xAt(i).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="9" fill="currentColor" fill-opacity="0.6">${b.label}</text>`;
       }).join("") + `<text x="${xAt(totalPts - 1).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="9" font-weight="700" fill="#14b8a6">Proy.</text>`;
 
-      const dots = realPts.map((p, i) =>
-        `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${realVals[i] > 0 ? 3.6 : 2.1}" fill="${realVals[i] > 0 ? "#8b5cf6" : "rgba(148,163,184,0.6)"}"><title>${buckets[i].label}: ${cop(realVals[i])}</title></circle>`
-      ).join("") + projPts.slice(1).map((p, k) =>
-        `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3" fill="#14b8a6"><title>Proyección +${k + 1}: ${cop(projVals[k])}</title></circle>`
+      const dots = realPts.map((p, i) => {
+        const dBucket = realVals[i] - (projHistLine[i] || 0);
+        return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${realVals[i] > 0 ? 3.8 : 2.2}" fill="${realVals[i] > 0 ? "#8b5cf6" : "rgba(148,163,184,0.6)"}"><title>${buckets[i].label} — Real: ${cop(realVals[i])} | Proy: ${cop(projHistLine[i] || 0)} (${dBucket >= 0 ? "+" : ""}${cop(dBucket)})</title></circle>`;
+      }).join("") + projAllPts.slice(n).map((p, k) =>
+        `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.8" fill="#14b8a6"><title>Proyección +${k + 1}: ${cop(projFuture[k])}</title></circle>`
       ).join("");
 
       box.innerHTML = `
         <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;color:var(--ink);">
           <defs>
             <linearGradient id="bjAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.38" />
+              <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.34" />
               <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.02" />
             </linearGradient>
           </defs>
           ${gridLines}
           <path d="${areaPath}" fill="url(#bjAreaGrad)" />
-          <path d="${linePath}" fill="none" stroke="#8b5cf6" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
-          <path d="${projPath}" fill="none" stroke="#14b8a6" stroke-width="2.2" stroke-dasharray="5,4" stroke-linecap="round" />
+          <path d="${projPath}" fill="none" stroke="#14b8a6" stroke-width="2.1" stroke-dasharray="5,4" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="${linePath}" fill="none" stroke="#8b5cf6" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
           ${dots}
           ${xLabels}
         </svg>
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:11px;color:var(--muted);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:11px;color:var(--muted);">
           <div style="display:flex;gap:10px;align-items:center;">
-            <span><b style="color:#8b5cf6;">●</b> Real</span>
-            <span><b style="color:#14b8a6;">⋯</b> Proyección</span>
+            <span><b style="color:#8b5cf6;">●</b> Real (${cop(sumReal)})</span>
+            <span><b style="color:#14b8a6;">⋯</b> Proy. (${cop(sumProj)})</span>
           </div>
-          <div class="mono" style="color:var(--ink);">Prom: <b>${cop(avgBucket)}</b> · Sig: <b style="color:#14b8a6;">${cop(projNext)}</b></div>
+          <div class="mono" style="color:${diffColor};font-weight:800;">${diffSign}${cop(diff)} (${diffSign}${pct}%)</div>
+        </div>
+        <div style="margin-top:4px;font-size:10.5px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <span>Pico real: <b style="color:var(--ink);">${cop(peakReal)}</b> · Ciclo (${monthName}): <b style="color:var(--ink);">${cycleMult}×</b></span>
+          <span>Siguiente tramo proy.: <b style="color:#14b8a6;">${cop(projNext)}</b></span>
         </div>`;
+
+      // Predictive Pulse: Top sellers + urgent restock list
+      const qtyByProd = {};
+      rows.forEach(r => {
+        (Array.isArray(r.items) ? r.items : []).forEach(it => {
+          const key = it.name || ("ID " + it.id);
+          if (!qtyByProd[key]) qtyByProd[key] = { name: key, qty: 0, rev: 0 };
+          const q = Number(it.qty) || 1;
+          qtyByProd[key].qty += q;
+          qtyByProd[key].rev += (Number(it.price) || 0) * q;
+        });
+      });
+      const topSold = Object.values(qtyByProd).sort((a, b) => b.rev - a.rev || b.qty - a.qty).slice(0, 5);
+      const restockList = products
+        .filter(p => (p.stock || 0) <= (p.min || 2))
+        .sort((a, b) => (a.stock || 0) - (b.stock || 0))
+        .slice(0, 8)
+        .map(p => ({
+          id: p.id,
+          code: p.code || "",
+          name: p.name,
+          tienda: p.stock || 0,
+          min: p.min || 2,
+          bodega: (internal[String(p.id)] || {}).bodega || 0,
+          sugerido: Math.max(3, (p.min || 2) * 3 - (p.stock || 0))
+        }));
+
+      window.__bjLastIntel = {
+        periodo: statsMode === "1" ? "Día" : (statsMode === "week" ? "Semana" : statsMode),
+        realPeriodo: sumReal,
+        proyectadoPeriodo: sumProj,
+        margenVsProyCOP: diff,
+        margenVsProyPct: pct,
+        proyeccionSiguienteTramo: projNext,
+        topVendidos: topSold,
+        reposicionUrgente: restockList
+      };
+
+      const intelBox = $("stats-intel-box");
+      if (intelBox) {
+        const topHtml = topSold.length
+          ? topSold.map((t, i) => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;">
+              <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><b>${i + 1}.</b> ${t.name}</span>
+              <span class="mono" style="flex-shrink:0;color:var(--brand);font-weight:700;">${t.qty} u. · ${cop(t.rev)}</span>
+            </div>`).join("")
+          : `<div style="font-size:12px;color:var(--muted);">Aún sin ventas detalladas en este periodo.</div>`;
+
+        const rsHtml = restockList.length
+          ? restockList.slice(0, 5).map(r => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;">
+              <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.tienda <= 0 ? "🔴" : "🟡"} ${r.name}</span>
+              <span class="mono" style="flex-shrink:0;color:var(--muted);">V:${r.tienda} · B:${r.bodega} · +<b>${r.sugerido}</b></span>
+            </div>`).join("")
+          : `<div style="font-size:12px;color:var(--ok);">✅ Todo el inventario está por encima del mínimo.</div>`;
+
+        intelBox.innerHTML = `
+          <div style="padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);display:grid;gap:5px;">
+            <div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;">🔥 Top vendidos del periodo</div>
+            ${topHtml}
+          </div>
+          <div style="padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);display:grid;gap:5px;">
+            <div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;">📦 Alertas de reposición (${restockList.length})</div>
+            ${rsHtml}
+          </div>`;
+      }
+      const copyBtn = $("stats-copy-restock");
+      if (copyBtn) {
+        copyBtn.onclick = async () => {
+          if (!restockList.length) return toast("No hay productos por reponer");
+          const lines = [
+            "📦 *Lista sugerida de reposición — Bellajho*",
+            ...restockList.map(r => `• ${r.name}${r.code ? " (" + r.code + ")" : ""}: stock ${r.tienda} u. → pedir ${r.sugerido} u.`)
+          ];
+          try { await navigator.clipboard.writeText(lines.join("\n")); toast("Lista de reposición copiada 📋"); }
+          catch { prompt("Copia la lista de reposición:", lines.join("\n")); }
+        };
+      }
     }
     function renderStats() {
       syncStatsBars();
@@ -1500,6 +1641,7 @@
       try {
         const snapshot = {
           ventasHoy: todaySalesTotal(),
+          pulsoPredictivo: window.__bjLastIntel || null,
           pedidosPendientes: orders.filter(o => o.status === "Nuevo" || o.status === "Armándose").length,
           pedidosPorPagar: orders.filter(o => o.paymentStatus !== "Pagado" && o.status !== "Cancelado").length,
           pedidosPagados: orders.filter(o => o.paymentStatus === "Pagado").length,
