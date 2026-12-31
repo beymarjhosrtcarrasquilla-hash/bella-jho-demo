@@ -156,6 +156,13 @@
           <div class="kpi-grid" style="margin-top:12px;" id="stats-kpis"></div>
         </div>
         <div class="card" style="margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
+            <h3 style="margin:0;font-size:14.5px;">📉 Tendencia de ventas</h3>
+            <span class="pill brand" id="stats-trend-badge" style="font-size:11px;">Pico: $0</span>
+          </div>
+          <div id="stats-chart" style="width:100%;"></div>
+        </div>
+        <div class="card" style="margin-bottom:12px;">
           <h3 style="margin:0 0 10px;font-size:14.5px;">Desglose por medio de pago</h3>
           <div id="stats-bars" style="display:flex;flex-direction:column;gap:9px;"></div>
         </div>
@@ -809,6 +816,128 @@
       const days = Number(statsMode) || 30;
       return { startMs: Date.now() - days * 86400000, endMs: Date.now() + 86400000 };
     }
+    function renderTrendChart(rows, startMs, endMs) {
+      const box = $("stats-chart");
+      const badge = $("stats-trend-badge");
+      if (!box) return;
+      const spanDays = Math.max(1, Math.round((endMs - startMs) / 86400000));
+      const buckets = [];
+
+      if (statsMode === "1") {
+        const hours = [8, 10, 12, 14, 16, 18, 20, 22];
+        const base = new Date(startMs);
+        hours.forEach((h, idx) => {
+          const prevH = idx === 0 ? 0 : hours[idx - 1];
+          const bStart = new Date(base.getFullYear(), base.getMonth(), base.getDate(), prevH, 0, 0, 0).getTime();
+          const bEnd = new Date(base.getFullYear(), base.getMonth(), base.getDate(), h, 0, 0, 0).getTime();
+          buckets.push({ label: `${h}h`, start: bStart, end: bEnd, val: 0 });
+        });
+      } else if (statsMode === "week") {
+        const dayNames = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+        const base = new Date(startMs);
+        for (let i = 0; i < 7; i++) {
+          const s = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i, 0, 0, 0, 0).getTime();
+          const e = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i, 23, 59, 59, 999).getTime();
+          buckets.push({ label: dayNames[i], start: s, end: e, val: 0 });
+        }
+      } else {
+        const count = Math.min(12, Math.max(6, spanDays <= 14 ? spanDays : 10));
+        const step = (endMs - startMs) / count;
+        for (let i = 0; i < count; i++) {
+          const s = startMs + i * step;
+          const e = startMs + (i + 1) * step;
+          const d = new Date(s);
+          buckets.push({ label: `${d.getDate()}/${d.getMonth() + 1}`, start: s, end: e, val: 0 });
+        }
+      }
+
+      rows.forEach(r => {
+        const t = new Date(r.createdAt).getTime();
+        const hit = buckets.find(b => t >= b.start && t <= b.end) || buckets[buckets.length - 1];
+        if (hit) hit.val += Number(r.total) || 0;
+      });
+
+      const realVals = buckets.map(b => b.val);
+      const nonZero = realVals.filter(v => v > 0);
+      const avgBucket = nonZero.length ? Math.round(nonZero.reduce((a, b) => a + b, 0) / nonZero.length) : 0;
+
+      // Damped linear projection for 3 future steps
+      const projCount = 3;
+      const n = realVals.length;
+      let slope = 0;
+      if (nonZero.length >= 2) {
+        const xs = realVals.map((_, i) => i);
+        const mx = (n - 1) / 2;
+        const my = realVals.reduce((a, b) => a + b, 0) / n;
+        let num = 0, den = 0;
+        for (let i = 0; i < n; i++) { num += (xs[i] - mx) * (realVals[i] - my); den += (xs[i] - mx) * (xs[i] - mx); }
+        slope = den ? (num / den) * 0.55 : 0;
+      }
+      const lastReal = realVals[n - 1] || 0;
+      const anchor = lastReal > 0 ? lastReal : avgBucket;
+      const projVals = [];
+      for (let k = 1; k <= projCount; k++) {
+        projVals.push(Math.max(0, Math.round(anchor + slope * k)));
+      }
+      const projNext = projVals[0] || 0;
+      const maxVal = Math.max(1000, ...realVals, ...projVals);
+      const peakReal = Math.max(0, ...realVals);
+      if (badge) badge.textContent = peakReal > 0 ? `Pico: ${cop(peakReal)}` : "Sin ventas";
+
+      const W = 360, H = 148, PL = 12, PR = 12, PT = 14, PB = 26;
+      const cw = W - PL - PR;
+      const ch = H - PT - PB;
+      const totalPts = n + projCount;
+      const xAt = i => PL + (i / Math.max(1, totalPts - 1)) * cw;
+      const yAt = v => PT + ch - (v / maxVal) * ch;
+
+      const realPts = realVals.map((v, i) => [xAt(i), yAt(v)]);
+      const linePath = realPts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+      const areaPath = `${linePath} L${realPts[n - 1][0].toFixed(1)},${(PT + ch).toFixed(1)} L${realPts[0][0].toFixed(1)},${(PT + ch).toFixed(1)} Z`;
+
+      const projStart = realPts[n - 1];
+      const projPts = [projStart, ...projVals.map((v, k) => [xAt(n + k), yAt(v)])];
+      const projPath = projPts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+
+      const gridLines = [0, 0.5, 1].map(f => {
+        const y = (PT + ch - f * ch).toFixed(1);
+        return `<line x1="${PL}" y1="${y}" x2="${W - PR}" y2="${y}" stroke="currentColor" stroke-opacity="0.1" stroke-dasharray="3,4" />`;
+      }).join("");
+
+      const xLabels = buckets.map((b, i) => {
+        if (n > 8 && i % 2 === 1 && i !== n - 1) return "";
+        return `<text x="${xAt(i).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="9" fill="currentColor" fill-opacity="0.6">${b.label}</text>`;
+      }).join("") + `<text x="${xAt(totalPts - 1).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="9" font-weight="700" fill="#14b8a6">Proy.</text>`;
+
+      const dots = realPts.map((p, i) =>
+        `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${realVals[i] > 0 ? 3.6 : 2.1}" fill="${realVals[i] > 0 ? "#8b5cf6" : "rgba(148,163,184,0.6)"}"><title>${buckets[i].label}: ${cop(realVals[i])}</title></circle>`
+      ).join("") + projPts.slice(1).map((p, k) =>
+        `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3" fill="#14b8a6"><title>Proyección +${k + 1}: ${cop(projVals[k])}</title></circle>`
+      ).join("");
+
+      box.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;color:var(--ink);">
+          <defs>
+            <linearGradient id="bjAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.38" />
+              <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          ${gridLines}
+          <path d="${areaPath}" fill="url(#bjAreaGrad)" />
+          <path d="${linePath}" fill="none" stroke="#8b5cf6" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
+          <path d="${projPath}" fill="none" stroke="#14b8a6" stroke-width="2.2" stroke-dasharray="5,4" stroke-linecap="round" />
+          ${dots}
+          ${xLabels}
+        </svg>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:11px;color:var(--muted);">
+          <div style="display:flex;gap:10px;align-items:center;">
+            <span><b style="color:#8b5cf6;">●</b> Real</span>
+            <span><b style="color:#14b8a6;">⋯</b> Proyección</span>
+          </div>
+          <div class="mono" style="color:var(--ink);">Prom: <b>${cop(avgBucket)}</b> · Sig: <b style="color:#14b8a6;">${cop(projNext)}</b></div>
+        </div>`;
+    }
     function renderStats() {
       syncStatsBars();
       const { startMs, endMs } = getStatsBounds();
@@ -816,6 +945,7 @@
         const t = new Date(s.createdAt).getTime();
         return t >= startMs && t <= endMs;
       });
+      renderTrendChart(rows, startMs, endMs);
       const total = rows.reduce((a, b) => a + b.total, 0);
       const avg = rows.length ? Math.round(total / rows.length) : 0;
       const byPay = {};
