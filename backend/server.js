@@ -123,7 +123,7 @@ async function forwardTicketToRadar(ticket) {
 function updateSupportTicket(id, status) {
   const t = supportTickets.find(x => x.id === String(id || "").trim());
   if (!t) return null;
-  const allowed = new Set(["Abierto", "En revisión", "Resuelto"]);
+  const allowed = new Set(["Abierto", "En revisión", "Aprobado", "Descartado", "Resuelto"]);
   t.status = allowed.has(status) ? status : "En revisión";
   t.updatedAt = new Date().toISOString();
   return t;

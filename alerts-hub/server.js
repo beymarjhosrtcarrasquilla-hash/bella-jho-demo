@@ -4,6 +4,8 @@ const PORT = Number(process.env.PORT || 8080);
 const WEBHOOK_SECRET = (process.env.RADAR_WEBHOOK_SECRET || "").trim();
 const TG_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || "").trim();
 const TG_CHAT = (process.env.TELEGRAM_CHAT_ID || "").trim();
+const BELLAJHO_API_URL = (process.env.BELLAJHO_API_URL || "https://bella-jho-chat-36418472404.us-east1.run.app").trim().replace(/\/+$/, "");
+const BELLAJHO_ADMIN_KEY = (process.env.BELLAJHO_ADMIN_KEY || "1234").trim();
 
 const events = [];
 
@@ -60,21 +62,61 @@ function formatTelegramMessage(payload) {
   if (t.title) lines.push(`Título: ${t.title}`);
   if (t.details) lines.push(`Detalle: ${t.details}`);
   if (!t.title && payload.message) lines.push(`Mensaje: ${payload.message}`);
+  lines.push("");
+  lines.push("¿Qué quieres hacer con esta solicitud?");
   return lines.join("\n").slice(0, 3500);
 }
 
-async function sendTelegram(text) {
-  if (!TG_TOKEN || !TG_CHAT) return { sent: false, reason: "telegram_not_configured" };
+function buildTicketKeyboard(ticketId) {
+  if (!ticketId) return undefined;
+  return {
+    inline_keyboard: [
+      [
+        { text: "✅ Aprobar mejora", callback_data: `approve:${ticketId}` },
+        { text: "🧠 Analizar primero", callback_data: `analyze:${ticketId}` }
+      ],
+      [
+        { text: "❌ Descartar", callback_data: `dismiss:${ticketId}` }
+      ]
+    ]
+  };
+}
+
+async function tgCall(method, body) {
+  if (!TG_TOKEN) return { ok: false, reason: "telegram_not_configured" };
   try {
-    const r = await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
+    const r = await fetch(`https://api.telegram.org/bot${TG_TOKEN}/${method}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: TG_CHAT, text, disable_web_page_preview: true })
+      body: JSON.stringify(body)
     });
-    if (!r.ok) return { sent: false, reason: `telegram_http_${r.status}` };
-    return { sent: true };
-  } catch (e) {
-    return { sent: false, reason: "telegram_network_error" };
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !data.ok) return { ok: false, reason: `telegram_http_${r.status}`, desc: data.description || null };
+    return { ok: true, result: data.result };
+  } catch {
+    return { ok: false, reason: "telegram_network_error" };
+  }
+}
+
+async function sendTelegram(text, replyMarkup) {
+  if (!TG_TOKEN || !TG_CHAT) return { sent: false, reason: "telegram_not_configured" };
+  const payload = { chat_id: TG_CHAT, text, disable_web_page_preview: true };
+  if (replyMarkup) payload.reply_markup = replyMarkup;
+  const res = await tgCall("sendMessage", payload);
+  return { sent: res.ok, reason: res.reason || null };
+}
+
+async function ackTicketInBellajho(ticketId, status) {
+  if (!BELLAJHO_API_URL || !ticketId) return false;
+  try {
+    const r = await fetch(`${BELLAJHO_API_URL}/support/ack`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Admin-Key": BELLAJHO_ADMIN_KEY },
+      body: JSON.stringify({ id: ticketId, status })
+    });
+    return r.ok;
+  } catch {
+    return false;
   }
 }
 
@@ -87,13 +129,18 @@ const server = http.createServer(async (req, res) => {
       service: "radar-alerts-hub",
       secretConfigured: Boolean(WEBHOOK_SECRET),
       telegramConfigured: Boolean(TG_TOKEN && TG_CHAT),
+      interactiveButtons: true,
       queued: events.length
     });
   }
 
   if (req.method === "GET" && url.pathname === "/events") {
     if (!checkAuth(req)) return sendJson(res, 401, { error: "No autorizado" });
-    return sendJson(res, 200, { events });
+    const statusFilter = (url.searchParams.get("status") || "").trim().toLowerCase();
+    const list = statusFilter
+      ? events.filter(e => String(e.ticket?.status || "").toLowerCase() === statusFilter)
+      : events;
+    return sendJson(res, 200, { events: list });
   }
 
   if (req.method === "POST" && url.pathname === "/webhook") {
@@ -105,7 +152,9 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 400, { error: e.message });
     }
     const text = formatTelegramMessage(payload);
-    const tg = await sendTelegram(text);
+    const ticketId = payload.ticket?.id || null;
+    const keyboard = payload.event === "support_ticket" && ticketId ? buildTicketKeyboard(ticketId) : undefined;
+    const tg = await sendTelegram(text, keyboard);
     const record = {
       id: "ALT-" + String(Date.now()).slice(-6),
       receivedAt: new Date().toISOString(),
@@ -118,6 +167,52 @@ const server = http.createServer(async (req, res) => {
     events.unshift(record);
     if (events.length > 100) events.length = 100;
     return sendJson(res, 200, { ok: true, alert: record, telegram: tg });
+  }
+
+  if (req.method === "POST" && url.pathname === "/telegram-webhook") {
+    let update;
+    try {
+      update = await readBody(req);
+    } catch {
+      return sendJson(res, 200, { ok: true });
+    }
+    const cq = update && update.callback_query;
+    if (!cq || !cq.data) return sendJson(res, 200, { ok: true });
+
+    const fromChatId = String(cq.message?.chat?.id || "");
+    if (TG_CHAT && fromChatId !== TG_CHAT) {
+      await tgCall("answerCallbackQuery", { callback_query_id: cq.id, text: "No autorizado.", show_alert: true });
+      return sendJson(res, 200, { ok: true });
+    }
+
+    const [action, ticketId] = String(cq.data).split(":");
+    const statusMap = {
+      approve: { status: "Aprobado", label: "✅ Aprobado para implementar", toast: "Ticket marcado como Aprobado" },
+      analyze: { status: "En revisión", label: "🧠 En análisis / planeación", toast: "Ticket pasado a En revisión" },
+      dismiss: { status: "Descartado", label: "❌ Descartado", toast: "Ticket descartado" }
+    };
+    const chosen = statusMap[action];
+    if (!chosen || !ticketId) {
+      await tgCall("answerCallbackQuery", { callback_query_id: cq.id, text: "Acción desconocida." });
+      return sendJson(res, 200, { ok: true });
+    }
+
+    const ev = events.find(e => e.ticket && e.ticket.id === ticketId);
+    if (ev && ev.ticket) {
+      ev.ticket.status = chosen.status;
+      ev.ticket.decidedAt = new Date().toISOString();
+    }
+    const synced = await ackTicketInBellajho(ticketId, chosen.status);
+
+    await tgCall("answerCallbackQuery", { callback_query_id: cq.id, text: chosen.toast });
+    const oldText = String(cq.message?.text || `Ticket ${ticketId}`).replace(/\n\n¿Qué quieres hacer con esta solicitud\?$/, "");
+    await tgCall("editMessageText", {
+      chat_id: fromChatId,
+      message_id: cq.message.message_id,
+      text: `${oldText}\n\nDecisión: ${chosen.label}${synced ? " (sincronizado con Bellajho)" : ""}`
+    });
+
+    return sendJson(res, 200, { ok: true, ticketId, status: chosen.status, synced });
   }
 
   return sendJson(res, 404, { error: "Not found" });
