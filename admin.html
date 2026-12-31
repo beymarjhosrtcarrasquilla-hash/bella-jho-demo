@@ -6,7 +6,7 @@
   <title>Bellajho — Portal Administrador</title>
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/png" href="assets/favicon.png" />
-  <link rel="stylesheet" href="assets/shared.css?v=3" />
+  <link rel="stylesheet" href="assets/shared.css?v=4" />
 </head>
 <body>
   <!-- LOGIN GATE -->
@@ -183,6 +183,18 @@
         </details>
       </section>
     </main>
+
+    <!-- Floating persistent voice call bar (shown when call is active and modal is closed) -->
+    <div id="adm-call-bar" class="hide call-pill-pulse" style="position:fixed;left:12px;right:12px;bottom:calc(var(--nav-h) + 12px);z-index:55;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:999px;background:linear-gradient(135deg,#0d9488,#5b21b6);color:#fff;font-size:12.5px;font-weight:700;">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+        <span class="call-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span id="adm-call-bar-txt" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">En llamada · Escuchando...</span>
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0;">
+        <button type="button" id="adm-call-open" class="btn sm" style="padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.22);border:0;color:#fff;">💬 Chat</button>
+        <button type="button" id="adm-call-hang" class="btn sm" style="padding:5px 10px;border-radius:999px;background:#e11d48;border:0;color:#fff;">⏹ Colgar</button>
+      </div>
+    </div>
 
     <!-- Admin Assistant FAB -->
     <button type="button" class="chat-fab" id="adm-fab">🤖 Asistente</button>
@@ -1325,7 +1337,20 @@
       let busySpeaking = false;
       let restartTimer = null;
 
-      function setSub(txt) { if (subEl) subEl.textContent = txt; }
+      function syncCallBar() {
+        const bar = $("adm-call-bar");
+        const fab = $("adm-fab");
+        const isOpen = $("adm-modal").classList.contains("open");
+        if (bar) bar.classList.toggle("hide", !(callMode && !isOpen));
+        if (fab) fab.classList.toggle("hide", callMode && !isOpen);
+      }
+      window.__syncAdminCallBar = syncCallBar;
+      function setSub(txt) {
+        if (subEl) subEl.textContent = txt;
+        const bt = $("adm-call-bar-txt");
+        if (bt && callMode) bt.textContent = txt;
+        syncCallBar();
+      }
       function pickSpanishVoice() {
         if (!TTS) return null;
         const voices = TTS.getVoices ? TTS.getVoices() : [];
@@ -1497,11 +1522,17 @@
       };
     })();
 
-    // Ensure closing modal hangs up any active voice call
+    // Keep call alive when closing chat modal — minimize to floating call pill instead!
+    const _callOpenBtn = $("adm-call-open");
+    if (_callOpenBtn) _callOpenBtn.onclick = () => { $("adm-modal").classList.add("open"); if (window.__syncAdminCallBar) window.__syncAdminCallBar(); };
+    const _callHangBtn = $("adm-call-hang");
+    if (_callHangBtn) _callHangBtn.onclick = () => { if (window.__stopAdminCall) window.__stopAdminCall(); };
+    const _oldFab = $("adm-fab").onclick;
+    $("adm-fab").onclick = () => { if (_oldFab) _oldFab(); if (window.__syncAdminCallBar) window.__syncAdminCallBar(); };
     const _oldClose = $("adm-close").onclick;
-    $("adm-close").onclick = () => { if (window.__stopAdminCall) window.__stopAdminCall(); if (_oldClose) _oldClose(); };
+    $("adm-close").onclick = () => { if (_oldClose) _oldClose(); if (window.__syncAdminCallBar) window.__syncAdminCallBar(); };
     const _oldBg = $("adm-modal").onclick;
-    $("adm-modal").onclick = e => { if (e.target === $("adm-modal") && window.__stopAdminCall) window.__stopAdminCall(); if (_oldBg) _oldBg(e); };
+    $("adm-modal").onclick = e => { if (_oldBg) _oldBg(e); if (e.target === $("adm-modal") && window.__syncAdminCallBar) window.__syncAdminCallBar(); };
 
     // Quick POS button: open assistant and start voice dictation to draft an invoice
     const posVoiceBtn = $("pos-voice-btn");
