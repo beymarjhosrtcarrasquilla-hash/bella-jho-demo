@@ -613,25 +613,34 @@
     async function askCustomerAI(qRaw) {
       chatHistory.push({ role: "usr", text: qRaw });
       const api = S.getChatApiUrl ? S.getChatApiUrl() : "";
-      if (!api) return answerCustomer(qRaw);
+      const gKey = S.getGeminiKey ? S.getGeminiKey() : "";
+      if (!api && !gKey) return answerCustomer(qRaw);
       const typing = document.createElement("div");
       typing.className = "msg bot";
       typing.textContent = "Pensando...";
       chatLog.appendChild(typing);
       chatLog.scrollTop = chatLog.scrollHeight;
       try {
-        const res = await fetch(api + "/chat/customer", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            message: qRaw,
-            history: chatHistory.slice(-6),
-            store: STORE,
-            catalog: products.map(p => ({ id: p.id, name: p.name, cat: p.cat, price: p.price, stock: p.stock, code: p.code }))
-          })
-        });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
+        let data;
+        const compactCat = products.map(p => ({ id: p.id, name: p.name, cat: p.cat, price: p.price, stock: p.stock, code: p.code }));
+        if (api) {
+          const res = await fetch(api + "/chat/customer", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: qRaw, history: chatHistory.slice(-6), store: STORE, catalog: compactCat })
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          data = await res.json();
+        } else {
+          const sys = [
+            `Eres el asistente de ventas de "${STORE.name}" en Colombia. Habla claro, amable y breve.`,
+            `Pagos: ${STORE.payments.join(", ")}. WhatsApp: ${STORE.whatsappLabel}. ${STORE.delivery}. Horario: ${STORE.hours}.`,
+            `Solo recomienda productos del CATALOGO. Nunca inventes precios ni menciones costos o bodega. Si price es 0 di "por confirmar por WhatsApp".`,
+            `Responde SIEMPRE JSON válido: {"reply":"texto corto","productIds":[1,2]}`,
+            `CATALOGO: ${JSON.stringify(compactCat)}`
+          ].join("\n");
+          data = await S.callGeminiDirect(gKey, sys, chatHistory.slice(-6), qRaw);
+        }
         typing.remove();
         const cards = (data.productIds || []).map(id => products.find(p => p.id === Number(id))).filter(Boolean);
         if (cards.length) { lastChatResults = cards; lastChatOffset = 0; }

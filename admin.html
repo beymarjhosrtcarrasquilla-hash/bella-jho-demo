@@ -161,13 +161,23 @@
         </div>
         <div class="card" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <h3 style="margin:0;font-size:15px;">🤖 Proxy IA Gratuito (Gemini Flash-Lite)</h3>
+            <h3 style="margin:0;font-size:15px;">🤖 Activar IA (Gemini Gratis)</h3>
             <span class="pill amber" id="ai-pill">Motor Local</span>
           </div>
-          <div style="font-size:12px;color:var(--muted);">Pega la URL de tu Worker de Cloudflare (código listo en <code>worker/chat-worker.js</code>). Si está vacío o sin cupo, ambos chats usan automáticamente el motor local sin fallar.</div>
-          <input id="ai-url" class="input mono" placeholder="https://bella-jho-chat.tu-usuario.workers.dev" />
-          <input id="ai-secret" class="input mono" type="password" placeholder="ADMIN_SECRET del Worker (opcional en demo)" />
-          <button type="button" class="btn primary sm" id="ai-save">Guardar conexión IA</button>
+          <div style="font-size:12px;color:var(--muted);"><b>Opción fácil (para probar en este celular/PC):</b> pega tu clave gratuita de <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--brand);font-weight:700;">Google AI Studio ↗</a>. Solo se guarda en <b>este navegador</b>, nunca se sube a GitHub.</div>
+          <input id="ai-gemini-key" class="input mono" type="password" placeholder="Pega aquí tu clave (empieza por AIza...)" autocomplete="off" />
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn primary sm" id="ai-save" style="flex:1;">Guardar y activar IA</button>
+            <button type="button" class="btn rose sm" id="ai-clear">Borrar</button>
+          </div>
+          <details style="margin-top:4px;font-size:12px;color:var(--muted);">
+            <summary style="cursor:pointer;font-weight:700;">Avanzado: URL de Cloudflare Worker (para clientes públicos)</summary>
+            <div style="display:grid;gap:6px;margin-top:8px;">
+              <div>Si ya publicaste <code>worker/chat-worker.js</code>, pega la URL aquí para no usar la clave directa en el navegador.</div>
+              <input id="ai-url" class="input mono" placeholder="https://bella-jho-chat.tu-usuario.workers.dev" />
+              <input id="ai-secret" class="input mono" type="password" placeholder="ADMIN_SECRET del Worker (opcional)" />
+            </div>
+          </details>
         </div>
       </section>
     </main>
@@ -472,21 +482,34 @@
       if (S.fbState.mode === "firebase") { pill.className = "pill ok"; pill.textContent = "🟢 Firebase Conectado"; }
       else { pill.className = "pill amber"; pill.textContent = "🟡 Modo Demo Local"; }
       const aiUrl = S.getChatApiUrl ? S.getChatApiUrl() : "";
+      const gKey = S.getGeminiKey ? S.getGeminiKey() : "";
       const aiPill = $("ai-pill");
       if (aiPill) {
-        aiPill.className = aiUrl ? "pill ok" : "pill amber";
-        aiPill.textContent = aiUrl ? "🟢 Gemini IA Activa" : "🟡 Motor Local";
+        aiPill.className = (aiUrl || gKey) ? "pill ok" : "pill amber";
+        aiPill.textContent = aiUrl ? "🟢 Worker IA Activa" : gKey ? "🟢 Gemini Activa (Local)" : "🟡 Motor Local";
       }
+      if ($("ai-gemini-key") && !$("ai-gemini-key").value) $("ai-gemini-key").value = gKey;
       if ($("ai-url") && !$("ai-url").value) $("ai-url").value = aiUrl;
       if ($("ai-secret") && !$("ai-secret").value) $("ai-secret").value = localStorage.getItem("bj_v2_admin_secret") || "";
     }
     $("ai-save").onclick = () => {
+      const k = S.setGeminiKey($("ai-gemini-key").value);
       const u = S.setChatApiUrl($("ai-url").value);
       const sec = $("ai-secret").value.trim();
       if (sec) localStorage.setItem("bj_v2_admin_secret", sec);
       else localStorage.removeItem("bj_v2_admin_secret");
       renderCfg();
-      toast(u ? "Worker IA conectado (Gemini Gratis)" : "Usando motor local");
+      toast(u ? "Worker IA activado" : k ? "Gemini IA activada en este navegador" : "Usando motor local");
+    };
+    $("ai-clear").onclick = () => {
+      S.setGeminiKey("");
+      S.setChatApiUrl("");
+      localStorage.removeItem("bj_v2_admin_secret");
+      if ($("ai-gemini-key")) $("ai-gemini-key").value = "";
+      if ($("ai-url")) $("ai-url").value = "";
+      if ($("ai-secret")) $("ai-secret").value = "";
+      renderCfg();
+      toast("Clave borrada. Usando motor local.");
     };
     $("fb-save").onclick = () => {
       const cfg = {
@@ -586,7 +609,8 @@
     async function askAdminAI(qRaw) {
       admHistory.push({ role: "usr", text: qRaw });
       const api = S.getChatApiUrl ? S.getChatApiUrl() : "";
-      if (!api) return runAdminAI(qRaw);
+      const gKey = S.getGeminiKey ? S.getGeminiKey() : "";
+      if (!api && !gKey) return runAdminAI(qRaw);
       const typing = document.createElement("div");
       typing.className = "msg bot";
       typing.textContent = "Consultando inventario...";
@@ -604,13 +628,24 @@
             return { id: p.id, code: p.code, name: p.name, price: p.price, cost: it.cost || 0, tienda: p.stock, bodega: it.bodega || 0 };
           })
         };
-        const res = await fetch(api + "/chat/admin", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Admin-Key": localStorage.getItem("bj_v2_admin_secret") || "" },
-          body: JSON.stringify({ message: qRaw, history: admHistory.slice(-6), snapshot })
-        });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
+        let data;
+        if (api) {
+          const res = await fetch(api + "/chat/admin", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Admin-Key": localStorage.getItem("bj_v2_admin_secret") || "" },
+            body: JSON.stringify({ message: qRaw, history: admHistory.slice(-6), snapshot })
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          data = await res.json();
+        } else {
+          const sys = [
+            `Eres el asistente privado de administración de Bella Jho Distribuidores. Responde en español colombiano con cifras reales del SNAPSHOT.`,
+            `Si piden pasar unidades de bodega a tienda, devuelve action: {"type":"transfer","productId":ID,"qty":N,"label":"Confirmar pasar N u. a vitrina"}.`,
+            `Responde SIEMPRE JSON válido: {"reply":"respuesta clara","action":null}`,
+            `SNAPSHOT: ${JSON.stringify(snapshot).slice(0, 14000)}`
+          ].join("\n");
+          data = await S.callGeminiDirect(gKey, sys, admHistory.slice(-6), qRaw);
+        }
         typing.remove();
         admHistory.push({ role: "bot", text: data.reply || "" });
         const act = data.action && data.action.type === "transfer" ? {

@@ -285,6 +285,39 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "";
     window.BJ_CHAT_API_URL = clean;
     return clean;
   }
+  function getGeminiKey() {
+    return (localStorage.getItem("bj_v2_gemini_key") || "").trim();
+  }
+  function setGeminiKey(k) {
+    const clean = String(k || "").trim();
+    if (!clean) localStorage.removeItem("bj_v2_gemini_key");
+    else localStorage.setItem("bj_v2_gemini_key", clean);
+    return clean;
+  }
+  async function callGeminiDirect(apiKey, systemPrompt, history, message) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const contents = [];
+    if (Array.isArray(history)) {
+      for (const h of history.slice(-6)) {
+        if (!h || !h.text) continue;
+        contents.push({ role: h.role === "usr" ? "user" : "model", parts: [{ text: String(h.text).slice(0, 500) }] });
+      }
+    }
+    contents.push({ role: "user", parts: [{ text: String(message).slice(0, 800) }] });
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: systemPrompt }] },
+        contents,
+        generationConfig: { temperature: 0.4, maxOutputTokens: 420, responseMimeType: "application/json" }
+      })
+    });
+    if (!res.ok) throw new Error("Gemini HTTP " + res.status);
+    const data = await res.json();
+    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    try { return JSON.parse(raw); } catch { return { reply: raw, productIds: [] }; }
+  }
 
   // Theme helper
   function getTheme() { return localStorage.getItem(KEYS.theme) || "light"; }
@@ -301,6 +334,7 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "";
     initFirebaseIfConfigured,
     saveFirebaseConfig,
     getChatApiUrl, setChatApiUrl,
+    getGeminiKey, setGeminiKey, callGeminiDirect,
     onChange: fn => { listeners.add(fn); return () => listeners.delete(fn); },
     getProducts, saveProducts, updateProduct,
     getInternal, saveInternal, transferBodegaToTienda,
