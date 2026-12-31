@@ -132,9 +132,16 @@
           </div>
           <div class="kpi-grid" style="margin-top:12px;" id="stats-kpis"></div>
         </div>
-        <div class="card">
+        <div class="card" style="margin-bottom:12px;">
           <h3 style="margin:0 0 10px;font-size:14.5px;">Desglose por medio de pago</h3>
           <div id="stats-bars" style="display:flex;flex-direction:column;gap:9px;"></div>
+        </div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <h3 style="margin:0;font-size:14.5px;">🧾 Historial de Facturas y Ventas</h3>
+            <span class="pill brand" id="stats-hist-count">0</span>
+          </div>
+          <div id="stats-history" style="display:flex;flex-direction:column;gap:8px;"></div>
         </div>
       </section>
 
@@ -496,6 +503,25 @@
           <div style="display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px;"><b>${k}</b><span class="mono">${cop(v)}</span></div>
           <div style="height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden;"><div style="height:100%;width:${Math.round(v/maxV*100)}%;background:linear-gradient(90deg,#5b21b6,#0d9488);"></div></div>
         </div>`).join("") || `<div style="color:var(--muted);">Sin ventas en este periodo.</div>`;
+      $("stats-hist-count").textContent = `${rows.length} ${rows.length===1?"registro":"registros"}`;
+      $("stats-history").innerHTML = rows.length ? rows.map(s => {
+        const ref = s.invoiceId || s.id;
+        const dt = new Date(s.createdAt).toLocaleString("es-CO", { day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit" });
+        const det = Array.isArray(s.items) && s.items.length
+          ? s.items.map(i => `${i.qty}× ${i.code ? `[${i.code}] ` : ""}${i.name}`).join(" · ")
+          : `${s.itemsCount || 1} u. · ${s.source || "POS"}`;
+        return `<div style="padding:9px 11px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);display:flex;flex-direction:column;gap:3px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div><b class="mono">${ref}</b> <span style="font-size:11px;color:var(--muted);">· ${dt}</span></div>
+            <span class="badge b-ok">${s.payment || "Efectivo"}</span>
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);">${det}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+            <span style="color:var(--muted);">${s.source || "POS"}</span>
+            <b style="color:var(--brand);">${cop(s.total)}</b>
+          </div>
+        </div>`;
+      }).join("") : `<div style="color:var(--muted);text-align:center;padding:12px;">Sin facturas registradas en este periodo.</div>`;
     }
 
     // Config & Briefings

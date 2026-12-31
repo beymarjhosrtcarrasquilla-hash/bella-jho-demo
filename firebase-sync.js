@@ -253,10 +253,11 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
     return seedSalesIfEmpty();
   }
 
-  function recordSale({ total, payment, items, source }) {
+  function recordSale({ total, payment, items, source, invoiceId }) {
     const sales = getSales();
     const s = {
       id: "V-" + Date.now().toString().slice(-5),
+      invoiceId: invoiceId || null,
       createdAt: new Date().toISOString(),
       total: Number(total) || 0,
       payment: payment || "Efectivo",
