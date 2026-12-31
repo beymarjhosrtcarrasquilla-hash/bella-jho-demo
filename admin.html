@@ -204,12 +204,14 @@
           <button type="button" class="chip" data-q="Resumen del día">Resumen día</button>
           <button type="button" class="chip" data-q="Qué está agotado o bajo">Bajo stock</button>
           <button type="button" class="chip" data-q="Mejores márgenes">Márgenes</button>
+          <button type="button" class="chip" data-q="¿Has hablado con clientes hoy y qué me sugieres agregar?">Flujo hoy</button>
           <button type="button" class="chip" data-q="Pasa 5 Karité Rose de bodega a tienda">Transferir 5</button>
         </div>
         <div class="chat-log" id="adm-log"></div>
       </div>
       <form class="chat-foot" id="adm-form">
         <input class="input" id="adm-input" placeholder="Ej: ¿qué falta en vitrina? o pasa 5 Karité..." autocomplete="off" />
+        <button type="button" class="btn sm" id="adm-mic" title="Dictar por voz" aria-label="Dictar por voz" style="padding:0 11px;">🎤</button>
         <button type="submit" class="btn primary sm">Enviar</button>
       </form>
     </div>
@@ -686,6 +688,63 @@
       addAdmMsg("usr", v);
       askAdminAI(v);
     };
+
+    // Push-to-talk voice dictation (Admin ONLY — no auto-listen, no TTS)
+    (() => {
+      const micBtn = $("adm-mic");
+      if (!micBtn) return;
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { micBtn.style.display = "none"; return; }
+      let rec = null;
+      let listening = false;
+      const resetUI = () => {
+        listening = false;
+        micBtn.textContent = "🎤";
+        micBtn.classList.remove("primary");
+        $("adm-input").placeholder = "Ej: ¿qué falta en vitrina? o pasa 5 Karité...";
+      };
+      micBtn.onclick = () => {
+        if (listening && rec) { try { rec.stop(); } catch {} return resetUI(); }
+        rec = new SR();
+        rec.lang = "es-CO";
+        rec.interimResults = true;
+        rec.continuous = false;
+        let finalText = "";
+        rec.onstart = () => {
+          listening = true;
+          micBtn.textContent = "⏹";
+          micBtn.classList.add("primary");
+          $("adm-input").placeholder = "Escuchando...";
+        };
+        rec.onresult = ev => {
+          let interim = "";
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const t = ev.results[i][0].transcript;
+            if (ev.results[i].isFinal) finalText += t;
+            else interim += t;
+          }
+          $("adm-input").value = (finalText + interim).trim();
+        };
+        rec.onerror = ev => {
+          resetUI();
+          if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+            toast("Activa el permiso del micrófono en tu navegador");
+          } else if (ev.error !== "aborted" && ev.error !== "no-speech") {
+            toast("No pude escuchar bien, intenta de nuevo");
+          }
+        };
+        rec.onend = () => {
+          const text = $("adm-input").value.trim();
+          resetUI();
+          if (text) {
+            $("adm-input").value = "";
+            addAdmMsg("usr", text);
+            askAdminAI(text);
+          }
+        };
+        try { rec.start(); } catch { resetUI(); }
+      };
+    })();
 
     // Live sync from index.html orders!
     S.onChange(() => renderAll());
