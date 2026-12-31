@@ -1,0 +1,296 @@
+// Bella Jho Distribuidores — Capa de sincronización dual (Demo localStorage + Firebase Firestore)
+// Para activar Firebase real: pega tus credenciales en window.BJ_FIREBASE_CONFIG (o desde admin.html -> Config).
+window.BJ_FIREBASE_CONFIG = window.BJ_FIREBASE_CONFIG || {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
+};
+window.BJ_ADMIN_EMAILS = window.BJ_ADMIN_EMAILS || [
+  "beymarjhosrtcarrasquilla@gmail.com"
+];
+
+(function () {
+  const KEYS = {
+    products: "bj_v2_products",
+    internal: "bj_v2_internal",
+    orders: "bj_v2_orders",
+    sales: "bj_v2_sales",
+    fbCfg: "bj_v2_firebase_cfg",
+    theme: "bj_theme"
+  };
+
+  // Load saved firebase config override if user configured it from admin.html
+  try {
+    const savedCfg = JSON.parse(localStorage.getItem(KEYS.fbCfg) || "null");
+    if (savedCfg && savedCfg.apiKey && savedCfg.projectId) {
+      window.BJ_FIREBASE_CONFIG = savedCfg;
+    }
+  } catch (e) {}
+
+  const bc = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("bella_jho_sync") : null;
+  const listeners = new Set();
+
+  function notify(event, payload) {
+    listeners.forEach(fn => { try { fn(event, payload); } catch (e) {} });
+  }
+  if (bc) {
+    bc.onmessage = e => notify(e.data?.type || "sync", e.data?.payload);
+  }
+  window.addEventListener("storage", e => {
+    if (Object.values(KEYS).includes(e.key)) notify("sync", { key: e.key });
+  });
+
+  function broadcast(type, payload) {
+    if (bc) bc.postMessage({ type, payload });
+    notify(type, payload);
+  }
+
+  function readJSON(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+  function writeJSON(key, val) {
+    localStorage.setItem(key, JSON.stringify(val));
+  }
+
+  // Merge static seed catalog with any live local edits
+  function getProducts() {
+    const seed = Array.isArray(window.BJ_CATALOG) ? window.BJ_CATALOG : [];
+    const saved = readJSON(KEYS.products, null);
+    if (!saved || !Array.isArray(saved) || !saved.length) return seed.map(x => ({ ...x }));
+    const savedById = new Map(saved.map(x => [x.id, x]));
+    const merged = seed.map(s => {
+      const ov = savedById.get(s.id);
+      return ov ? { ...s, price: ov.price ?? s.price, stock: ov.stock ?? s.stock, min: ov.min ?? s.min } : { ...s };
+    });
+    // Include any brand-new items created in admin
+    const seedIds = new Set(seed.map(s => s.id));
+    saved.forEach(x => { if (!seedIds.has(x.id)) merged.push(x); });
+    return merged;
+  }
+
+  function saveProducts(list) {
+    writeJSON(KEYS.products, list);
+    broadcast("products", list);
+    if (fbState.db && fbState.ready) {
+      // Async cloud mirror (best-effort)
+      list.slice(0, 200).forEach(p => {
+        try { fbState.db.collection("products").doc(String(p.id)).set(p, { merge: true }); } catch (e) {}
+      });
+    }
+  }
+
+  function updateProduct(id, patch) {
+    const list = getProducts();
+    const idx = list.findIndex(p => p.id === id);
+    if (idx < 0) return null;
+    list[idx] = { ...list[idx], ...patch };
+    saveProducts(list);
+    if (fbState.db && fbState.ready) {
+      try { fbState.db.collection("products").doc(String(id)).set(list[idx], { merge: true }); } catch (e) {}
+    }
+    return list[idx];
+  }
+
+  // Internal (admin.html ONLY)
+  function getInternal() {
+    const seed = window.BJ_INTERNAL || {};
+    const saved = readJSON(KEYS.internal, null);
+    if (!saved) return JSON.parse(JSON.stringify(seed));
+    return { ...seed, ...saved };
+  }
+
+  function saveInternal(map) {
+    writeJSON(KEYS.internal, map);
+    broadcast("internal", map);
+  }
+
+  function transferBodegaToTienda(id, qty) {
+    const q = Math.max(1, Number(qty) || 1);
+    const intl = getInternal();
+    const key = String(id);
+    if (!intl[key]) intl[key] = { cost: 0, bodega: 0, supplier: "Inventario Tienda" };
+    const move = Math.min(q, intl[key].bodega || 0);
+    if (move <= 0) return { moved: 0, prod: null, bodega: 0 };
+    intl[key].bodega -= move;
+    saveInternal(intl);
+    const p = getProducts().find(x => x.id === id);
+    const updated = p ? updateProduct(id, { stock: (p.stock || 0) + move }) : null;
+    if (fbState.db && fbState.ready) {
+      try { fbState.db.collection("internal").doc(key).set(intl[key], { merge: true }); } catch (e) {}
+    }
+    return { moved: move, prod: updated, bodega: intl[key].bodega };
+  }
+
+  // Orders (public can create; admin reads & updates status)
+  function getOrders() {
+    return readJSON(KEYS.orders, []);
+  }
+
+  function createOrder(order) {
+    const orders = getOrders();
+    const code = "BJ-" + String(Date.now()).slice(-4) + Math.floor(Math.random() * 9);
+    const doc = {
+      id: code,
+      createdAt: new Date().toISOString(),
+      status: "Nuevo",
+      channel: order.channel || "Tienda Web",
+      customer: order.customer || "Cliente Web",
+      phone: order.phone || "",
+      payment: order.payment || "Por confirmar",
+      note: order.note || "",
+      items: order.items || [],
+      total: Number(order.total) || 0
+    };
+    orders.unshift(doc);
+    writeJSON(KEYS.orders, orders);
+    broadcast("orders", orders);
+    if (fbState.db && fbState.ready) {
+      try { fbState.db.collection("orders").doc(code).set(doc); } catch (e) {}
+    }
+    return doc;
+  }
+
+  function updateOrderStatus(orderId, status) {
+    const orders = getOrders();
+    const o = orders.find(x => x.id === orderId);
+    if (!o) return null;
+    const prev = o.status;
+    o.status = status;
+    o.updatedAt = new Date().toISOString();
+    writeJSON(KEYS.orders, orders);
+    // Deduct stock once when moving to Confirmado or Entregado
+    if (prev === "Nuevo" && (status === "Confirmado" || status === "Entregado") && !o.stockDeducted) {
+      o.stockDeducted = true;
+      o.items.forEach(it => {
+        const p = getProducts().find(x => x.id === it.id);
+        if (p) updateProduct(p.id, { stock: Math.max(0, (p.stock || 0) - (it.qty || 1)) });
+      });
+      // Register as sale when delivered
+      if (status === "Entregado") {
+        recordSale({ total: o.total, payment: o.payment === "Por confirmar" ? "Nequi" : o.payment, items: o.items, source: "Web " + o.id });
+      }
+      writeJSON(KEYS.orders, orders);
+    }
+    broadcast("orders", orders);
+    if (fbState.db && fbState.ready) {
+      try { fbState.db.collection("orders").doc(orderId).set(o, { merge: true }); } catch (e) {}
+    }
+    return o;
+  }
+
+  // Sales (admin POS + delivered web orders)
+  function seedSalesIfEmpty() {
+    let sales = readJSON(KEYS.sales, null);
+    if (sales && Array.isArray(sales)) return sales;
+    const now = new Date();
+    const mk = (hrsAgo, total, payment, itemsCount, src) => ({
+      id: "V-" + Math.random().toString(36).slice(2, 7).toUpperCase(),
+      createdAt: new Date(now.getTime() - hrsAgo * 3600000).toISOString(),
+      total, payment, itemsCount, source: src
+    });
+    sales = [
+      mk(1.2, 48000, "Nequi", 2, "POS"),
+      mk(2.6, 35000, "Efectivo", 1, "POS"),
+      mk(4.1, 60000, "Daviplata", 2, "POS"),
+      mk(26, 85000, "Nequi", 3, "POS"),
+      mk(50, 72000, "Efectivo", 4, "POS"),
+      mk(98, 128000, "Nequi", 5, "Web")
+    ];
+    writeJSON(KEYS.sales, sales);
+    return sales;
+  }
+
+  function getSales() {
+    return seedSalesIfEmpty();
+  }
+
+  function recordSale({ total, payment, items, source }) {
+    const sales = getSales();
+    const s = {
+      id: "V-" + Date.now().toString().slice(-5),
+      createdAt: new Date().toISOString(),
+      total: Number(total) || 0,
+      payment: payment || "Efectivo",
+      itemsCount: Array.isArray(items) ? items.reduce((a, b) => a + (b.qty || 1), 0) : 1,
+      items: items || [],
+      source: source || "POS"
+    };
+    sales.unshift(s);
+    writeJSON(KEYS.sales, sales);
+    broadcast("sales", sales);
+    if (fbState.db && fbState.ready) {
+      try { fbState.db.collection("sales").doc(s.id).set(s); } catch (e) {}
+    }
+    return s;
+  }
+
+  // Optional Firebase live initialization (only if SDK loaded and apiKey present)
+  const fbState = { ready: false, mode: "local", db: null, auth: null, user: null, error: null };
+  function hasFirebaseConfig() {
+    const c = window.BJ_FIREBASE_CONFIG;
+    return !!(c && c.apiKey && c.projectId);
+  }
+  function initFirebaseIfConfigured() {
+    if (!hasFirebaseConfig() || typeof window.firebase === "undefined") {
+      fbState.mode = "local";
+      return false;
+    }
+    try {
+      if (!window.firebase.apps.length) {
+        window.firebase.initializeApp(window.BJ_FIREBASE_CONFIG);
+      }
+      fbState.db = window.firebase.firestore();
+      fbState.auth = window.firebase.auth();
+      fbState.ready = true;
+      fbState.mode = "firebase";
+      fbState.auth.onAuthStateChanged(u => {
+        fbState.user = u;
+        notify("auth", u);
+      });
+      return true;
+    } catch (e) {
+      fbState.error = String(e.message || e);
+      fbState.mode = "local";
+      return false;
+    }
+  }
+  function saveFirebaseConfig(cfg) {
+    if (!cfg || !cfg.apiKey || !cfg.projectId) {
+      localStorage.removeItem(KEYS.fbCfg);
+      return false;
+    }
+    writeJSON(KEYS.fbCfg, cfg);
+    window.BJ_FIREBASE_CONFIG = cfg;
+    return true;
+  }
+
+  // Theme helper
+  function getTheme() { return localStorage.getItem(KEYS.theme) || "light"; }
+  function applyTheme(t) {
+    if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+    else document.documentElement.removeAttribute("data-theme");
+    localStorage.setItem(KEYS.theme, t);
+  }
+
+  window.BJ_SYNC = {
+    KEYS,
+    fbState,
+    hasFirebaseConfig,
+    initFirebaseIfConfigured,
+    saveFirebaseConfig,
+    onChange: fn => { listeners.add(fn); return () => listeners.delete(fn); },
+    getProducts, saveProducts, updateProduct,
+    getInternal, saveInternal, transferBodegaToTienda,
+    getOrders, createOrder, updateOrderStatus,
+    getSales, recordSale,
+    getTheme, applyTheme
+  };
+})();
