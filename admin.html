@@ -269,13 +269,16 @@
     if (sessionStorage.getItem(AUTH_KEY) === "1") enterApp();
     $("pin-form").onsubmit = e => {
       e.preventDefault();
-      if ($("pin-input").value.trim() === DEMO_PIN) {
+      const entered = $("pin-input").value.trim();
+      if (entered === DEMO_PIN) {
         sessionStorage.setItem(AUTH_KEY, "1");
+        sessionStorage.setItem("bj_v2_session_pin", entered);
         enterApp();
       } else toast("PIN incorrecto (demo: 1234)");
     };
     $("logout-btn").onclick = () => {
       sessionStorage.removeItem(AUTH_KEY);
+      sessionStorage.removeItem("bj_v2_session_pin");
       location.reload();
     };
 
@@ -633,9 +636,10 @@
                 typing.textContent = "Reintentando conexión...";
                 await new Promise(r => setTimeout(r, attempt === 1 ? 800 : 1600));
               }
+              const adminKey = localStorage.getItem("bj_v2_admin_secret") || sessionStorage.getItem("bj_v2_session_pin") || (sessionStorage.getItem(AUTH_KEY) === "1" ? DEMO_PIN : "");
               const res = await fetch(api + "/chat/admin", {
                 method: "POST",
-                headers: { "Content-Type": "application/json", "X-Admin-Key": localStorage.getItem("bj_v2_admin_secret") || "" },
+                headers: { "Content-Type": "application/json", "X-Admin-Key": adminKey },
                 body: JSON.stringify({ message: qRaw, history: admHistory.slice(-6), snapshot })
               });
               if (!res.ok) throw new Error("HTTP " + res.status);

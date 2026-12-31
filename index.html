@@ -627,10 +627,19 @@
                 typing.textContent = "Un momentico, ya te reviso...";
                 await new Promise(r => setTimeout(r, attempt === 1 ? 800 : 1600));
               }
+              if (!sessionStorage.getItem("bj_chat_sid")) {
+                sessionStorage.setItem("bj_chat_sid", "s_" + Math.random().toString(36).slice(2, 10));
+              }
               const res = await fetch(api + "/chat/customer", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ message: qRaw, history: chatHistory.slice(-6), store: STORE, catalog: compactCat })
+                body: JSON.stringify({
+                  sessionId: sessionStorage.getItem("bj_chat_sid"),
+                  message: qRaw,
+                  history: chatHistory.slice(-6),
+                  store: STORE,
+                  catalog: compactCat
+                })
               });
               if (!res.ok) throw new Error("HTTP " + res.status);
               data = await res.json();

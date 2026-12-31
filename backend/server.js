@@ -18,6 +18,72 @@ const ALLOWED_ORIGINS = new Set([
   "http://127.0.0.1:8080"
 ]);
 
+// Lightweight in-memory daily activity tracker (America/Bogota)
+function bogotaParts() {
+  const fmt = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Bogota",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", hour12: false
+  });
+  const parts = Object.fromEntries(fmt.formatToParts(new Date()).map(p => [p.type, p.value]));
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: `${parts.hour}:00` };
+}
+
+let dailyStats = createEmptyStats(bogotaParts().date);
+function createEmptyStats(date) {
+  return {
+    date,
+    messagesToday: 0,
+    sessions: new Set(),
+    hourlyFlow: {},
+    recentQueries: [],
+    missingRequests: {},
+    lastCustomerAt: null
+  };
+}
+function ensureTodayStats() {
+  const { date, hour } = bogotaParts();
+  if (dailyStats.date !== date) dailyStats = createEmptyStats(date);
+  return { date, hour };
+}
+function recordCustomerActivity(sessionId, message) {
+  const { hour } = ensureTodayStats();
+  dailyStats.messagesToday += 1;
+  const sid = String(sessionId || "anon").slice(0, 64);
+  dailyStats.sessions.add(sid);
+  dailyStats.hourlyFlow[hour] = (dailyStats.hourlyFlow[hour] || 0) + 1;
+  dailyStats.lastCustomerAt = new Date().toISOString();
+  const clean = String(message || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (clean) {
+    dailyStats.recentQueries.unshift({ time: hour, text: clean });
+    if (dailyStats.recentQueries.length > 10) dailyStats.recentQueries.length = 10;
+  }
+}
+function recordMissingItem(item) {
+  ensureTodayStats();
+  const key = String(item || "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 50);
+  if (!key || key === "null" || key === "ninguno") return;
+  dailyStats.missingRequests[key] = (dailyStats.missingRequests[key] || 0) + 1;
+}
+function getPublicActivitySnapshot() {
+  ensureTodayStats();
+  const topMissing = Object.entries(dailyStats.missingRequests)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10)
+    .map(([producto, veces]) => ({ producto, veces }));
+  return {
+    fechaColombia: dailyStats.date,
+    haHabladoConClientesHoy: dailyStats.messagesToday > 0,
+    mensajesClientesHoy: dailyStats.messagesToday,
+    conversacionesUnicasHoy: dailyStats.sessions.size,
+    flujoPorHora: dailyStats.hourlyFlow,
+    ultimasConsultas: dailyStats.recentQueries,
+    productosPedidosNoDisponibles: topMissing,
+    ultimoMensajeISO: dailyStats.lastCustomerAt,
+    nota: "Métrica en vivo del servidor actual (se reinicia si la instancia se apaga o se redespliega)."
+  };
+}
+
 function corsHeaders(origin) {
   const allow = origin && ALLOWED_ORIGINS.has(origin) ? origin : "https://beymarjhosrtcarrasquilla-hash.github.io";
   return {
@@ -149,6 +215,14 @@ const server = http.createServer(async (req, res) => {
     }, origin);
   }
 
+  if (req.method === "GET" && url.pathname === "/stats") {
+    const provided = String(req.headers["x-admin-key"] || "").trim();
+    if (ADMIN_SECRET && provided !== ADMIN_SECRET) {
+      return sendJson(res, 401, { error: "No autorizado" }, origin);
+    }
+    return sendJson(res, 200, getPublicActivitySnapshot(), origin);
+  }
+
   if (req.method !== "POST") {
     return sendJson(res, 405, { error: "Method not allowed" }, origin);
   }
@@ -162,8 +236,9 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (url.pathname === "/chat/customer") {
-      const { message, history = [], catalog = [], store = {} } = payload;
+      const { sessionId = "", message, history = [], catalog = [], store = {} } = payload;
       if (!message) return sendJson(res, 400, { error: "Empty message" }, origin);
+      recordCustomerActivity(sessionId, message);
 
       const compact = Array.isArray(catalog)
         ? catalog.slice(0, 160).map(p => ({
@@ -189,12 +264,13 @@ const server = http.createServer(async (req, res) => {
         `6. Solo usa productos reales del CATALOGO. Nunca inventes nombres ni precios. Si price es 0, di "por confirmar por WhatsApp". Si stock es 0, dilo con honestidad.`,
         `7. NUNCA menciones costos, proveedores, márgenes ni stock de bodega.`,
         `8. Entiende errores de escritura (ej. "plata de colores" = "paleta de sombras").`,
-        `9. Responde SIEMPRE JSON válido SIN texto extra ni markdown: {"reply":"texto natural","productIds":[1,2]}`,
-        `   (productIds: solo IDs numéricos reales que cumplan las reglas; [] si es charla casual o no hay match real).`,
+        `9. Responde SIEMPRE JSON válido SIN texto extra ni markdown: {"reply":"texto natural","productIds":[1,2],"missingItem":null}`,
+        `   (productIds: solo IDs numéricos reales que cumplan las reglas; [] si es charla casual o no hay match real. missingItem: nombre corto y genérico en singular del producto que pidió y NO manejamos, ej. "perfume de hombre" o "camiseta"; null si sí lo tenemos o fue charla casual).`,
         `CATALOGO: ${JSON.stringify(compact)}`
       ].join("\n");
 
       const out = await callGemini(sys, history, message);
+      if (out && out.missingItem) recordMissingItem(out.missingItem);
       return sendJson(res, 200, {
         reply: String(out.reply || "No pude generar respuesta."),
         productIds: Array.isArray(out.productIds)
@@ -211,13 +287,17 @@ const server = http.createServer(async (req, res) => {
       }
       const { message, history = [], snapshot = {} } = payload;
       if (!message) return sendJson(res, 400, { error: "Empty message" }, origin);
+      const chatActivity = getPublicActivitySnapshot();
 
       const sys = [
         `Eres el asistente privado de administración de Bellajho Distribuidores en Colombia.`,
-        `Habla natural, directo y preciso en español colombiano con cifras reales del SNAPSHOT.`,
+        `Habla natural, directo y preciso en español colombiano con cifras reales del SNAPSHOT y de ACTIVIDAD_CHAT_HOY.`,
+        `Si preguntan si has hablado con clientes hoy, cuánta gente escribió, qué temas preguntan, cómo va el flujo de la tienda hoy o qué productos conviene agregar, responde usando ACTIVIDAD_CHAT_HOY con total honestidad.`,
+        `Si productosPedidosNoDisponibles tiene productos (especialmente si piden uno varias veces), sugiérele al dueño considerar agregarlos al catálogo y menciona cuántas veces lo pidieron hoy.`,
         `Si te preguntan quién eres o cómo estás, responde natural.`,
         `Si piden pasar unidades de bodega a tienda (ej. "pasa 5 Karité Rose"), devuelve action: {"type":"transfer","productId":ID,"qty":N,"label":"Confirmar pasar N u. a vitrina"}.`,
         `Responde SIEMPRE JSON válido SIN texto extra ni markdown: {"reply":"respuesta clara","action":null}`,
+        `ACTIVIDAD_CHAT_HOY: ${JSON.stringify(chatActivity)}`,
         `SNAPSHOT: ${JSON.stringify(snapshot).slice(0, 14000)}`
       ].join("\n");
 
