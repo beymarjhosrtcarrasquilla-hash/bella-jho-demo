@@ -11,8 +11,8 @@ window.BJ_FIREBASE_CONFIG = window.BJ_FIREBASE_CONFIG || {
 window.BJ_ADMIN_EMAILS = window.BJ_ADMIN_EMAILS || [
   "beymarjhosrtcarrasquilla@gmail.com"
 ];
-// URL de tu Cloudflare Worker gratuito (ej. "https://bella-jho-chat.tu-usuario.workers.dev")
-window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "";
+// Backend seguro en Google Cloud Run (la clave de Gemini vive solo en el servidor)
+window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418472404.us-east1.run.app";
 
 (function () {
   const KEYS = {

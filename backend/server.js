@@ -87,7 +87,11 @@ async function callGemini(systemPrompt, history, userMessage) {
       body: JSON.stringify({
         system_instruction: { parts: [{ text: systemPrompt }] },
         contents,
-        generationConfig: { temperature: 0.45, maxOutputTokens: 500 }
+        generationConfig: {
+          temperature: 0.45,
+          maxOutputTokens: 1024,
+          responseMimeType: "application/json"
+        }
       })
     });
     if (!r.ok) {

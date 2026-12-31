@@ -479,7 +479,7 @@
       const aiPill = $("ai-pill");
       if (aiPill) {
         aiPill.className = (aiUrl || gKey) ? "pill ok" : "pill amber";
-        aiPill.textContent = aiUrl ? "🟢 Worker IA Activa" : gKey ? "🟢 Gemini Activa (Local)" : "🟡 Motor Local";
+        aiPill.textContent = aiUrl ? "🟢 IA Conectada" : gKey ? "🟢 Gemini Activa (Local)" : "🟡 Motor Local";
       }
       if ($("ai-gemini-key") && !$("ai-gemini-key").value) $("ai-gemini-key").value = gKey;
       if ($("ai-url") && !$("ai-url").value) $("ai-url").value = aiUrl;

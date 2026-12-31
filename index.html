@@ -595,7 +595,7 @@
       const api = S.getChatApiUrl ? S.getChatApiUrl() : "";
       const gKey = S.getGeminiKey ? S.getGeminiKey() : "";
       if ($("chat-sub")) {
-        $("chat-sub").textContent = api ? "🟢 IA conectada (Worker)" : gKey ? "🟢 Gemini IA activa" : "🟡 Modo búsqueda local (sin clave en este navegador)";
+        $("chat-sub").textContent = api ? "🟢 IA conectada" : gKey ? "🟢 Gemini IA activa" : "🟡 Modo búsqueda local";
       }
       if (!chatLog.children.length) {
         addMsg("bot", "¡Hola! Pregúntame por cualquier producto, precio, disponibilidad, medios de pago o envíos.");
