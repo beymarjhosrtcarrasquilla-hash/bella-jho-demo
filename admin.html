@@ -210,9 +210,9 @@
         <div class="chat-log" id="adm-log"></div>
       </div>
       <form class="chat-foot" id="adm-form">
-        <input class="input" id="adm-input" placeholder="Ej: ¿qué falta en vitrina? o pasa 5 Karité..." autocomplete="off" />
-        <button type="button" class="btn sm" id="adm-mic" title="Dictar por voz" aria-label="Dictar por voz" style="padding:0 11px;">🎤</button>
-        <button type="submit" class="btn primary sm">Enviar</button>
+        <input class="input" id="adm-input" style="flex:1;min-width:0;" placeholder="Ej: ¿qué falta en vitrina? o pasa 5 Karité..." autocomplete="off" />
+        <button type="button" class="btn sm" id="adm-mic" title="Dictar por voz" aria-label="Dictar por voz" style="padding:0 11px;flex-shrink:0;">🎤</button>
+        <button type="submit" class="btn primary sm" style="flex-shrink:0;">Enviar</button>
       </form>
     </div>
   </div>
@@ -694,7 +694,10 @@
       const micBtn = $("adm-mic");
       if (!micBtn) return;
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { micBtn.style.display = "none"; return; }
+      if (!SR) {
+        micBtn.onclick = () => toast("Tu navegador no soporta dictado por voz; ábrelo en Chrome");
+        return;
+      }
       let rec = null;
       let listening = false;
       const resetUI = () => {
