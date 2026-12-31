@@ -608,7 +608,7 @@
     $("adm-close").onclick = () => $("adm-modal").classList.remove("open");
     $("adm-modal").onclick = e => { if (e.target === $("adm-modal")) $("adm-modal").classList.remove("open"); };
     const admHistory = [];
-    async function askAdminAI(qRaw) {
+    async function askAdminAI(qRaw, voiceMode = false) {
       admHistory.push({ role: "usr", text: qRaw });
       const api = S.getChatApiUrl ? S.getChatApiUrl() : "";
       const gKey = S.getGeminiKey ? S.getGeminiKey() : "";
@@ -643,7 +643,7 @@
               const res = await fetch(api + "/chat/admin", {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "X-Admin-Key": adminKey },
-                body: JSON.stringify({ message: qRaw, history: admHistory.slice(-6), snapshot })
+                body: JSON.stringify({ message: qRaw, history: admHistory.slice(-6), snapshot, voiceMode: Boolean(voiceMode) })
               });
               if (!res.ok) throw new Error("HTTP " + res.status);
               data = await res.json();
@@ -657,6 +657,7 @@
         } else {
           const sys = [
             `Eres el asistente privado de administración de Bellajho Distribuidores. Responde en español colombiano con cifras reales del SNAPSHOT.`,
+            voiceMode ? `MODO LLAMADA: máximo 1 o 2 frases cortas, solo el dato exacto, sin listas ni emojis ni relleno.` : ``,
             `Si piden pasar unidades de bodega a tienda, devuelve action: {"type":"transfer","productId":ID,"qty":N,"label":"Confirmar pasar N u. a vitrina"}.`,
             `Responde SIEMPRE JSON válido: {"reply":"respuesta clara","action":null}`,
             `SNAPSHOT: ${JSON.stringify(snapshot).slice(0, 14000)}`
@@ -840,7 +841,7 @@
             addAdmMsg("usr", text);
             if (fromCall) {
               setSub("🧠 Pensando...");
-              const reply = await askAdminAI(text);
+              const reply = await askAdminAI(text, true);
               if (!callMode) return;
               speakReply(reply, () => {
                 if (callMode) {

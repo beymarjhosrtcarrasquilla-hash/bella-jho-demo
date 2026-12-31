@@ -285,16 +285,20 @@ const server = http.createServer(async (req, res) => {
       if (ADMIN_SECRET && provided !== ADMIN_SECRET) {
         return sendJson(res, 401, { error: "No autorizado" }, origin);
       }
-      const { message, history = [], snapshot = {} } = payload;
+      const { message, history = [], snapshot = {}, voiceMode = false } = payload;
       if (!message) return sendJson(res, 400, { error: "Empty message" }, origin);
       const chatActivity = getPublicActivitySnapshot();
 
       const sys = [
         `Eres el asistente privado de administración de Bellajho Distribuidores en Colombia.`,
-        `Habla natural, directo y preciso en español colombiano con cifras reales del SNAPSHOT y de ACTIVIDAD_CHAT_HOY.`,
+        voiceMode
+          ? `MODO LLAMADA DE VOZ (MUY IMPORTANTE): el dueño te está hablando con las manos ocupadas. Responde en máximo 1 o 2 frases cortas, directas y habladas en español colombiano. SOLO di el dato exacto que preguntó, sin listas, sin viñetas, sin emojis, sin markdown y sin agregar consejos ni información extra que no pidió.`
+          : `Habla natural, directo y preciso en español colombiano con cifras reales del SNAPSHOT y de ACTIVIDAD_CHAT_HOY.`,
         `Si preguntan si has hablado con clientes hoy, cuánta gente escribió, qué temas preguntan, cómo va el flujo de la tienda hoy o qué productos conviene agregar, responde usando ACTIVIDAD_CHAT_HOY con total honestidad.`,
-        `Si productosPedidosNoDisponibles tiene productos (especialmente si piden uno varias veces), sugiérele al dueño considerar agregarlos al catálogo y menciona cuántas veces lo pidieron hoy.`,
-        `Si te preguntan quién eres o cómo estás, responde natural.`,
+        voiceMode
+          ? `Solo menciona productosPedidosNoDisponibles si el dueño preguntó qué falta, qué agregar o por el flujo de clientes.`
+          : `Si productosPedidosNoDisponibles tiene productos (especialmente si piden uno varias veces), sugiérele al dueño considerar agregarlos al catálogo y menciona cuántas veces lo pidieron hoy.`,
+        `Si te preguntan quién eres o cómo estás, responde natural y breve.`,
         `Si piden pasar unidades de bodega a tienda (ej. "pasa 5 Karité Rose"), devuelve action: {"type":"transfer","productId":ID,"qty":N,"label":"Confirmar pasar N u. a vitrina"}.`,
         `Responde SIEMPRE JSON válido SIN texto extra ni markdown: {"reply":"respuesta clara","action":null}`,
         `ACTIVIDAD_CHAT_HOY: ${JSON.stringify(chatActivity)}`,
