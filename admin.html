@@ -139,6 +139,26 @@
 
       <!-- TAB: CONFIG -->
       <section id="tab-cfg" class="hide">
+        <div class="card" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h3 style="margin:0;font-size:15px;">🤖 Activar IA (Gemini Gratis)</h3>
+            <span class="pill amber" id="ai-pill">Motor Local</span>
+          </div>
+          <div style="font-size:12px;color:var(--muted);"><b>Opción fácil (para probar en este celular/PC):</b> pega tu clave gratuita de <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--brand);font-weight:700;">Google AI Studio ↗</a>. Solo se guarda en <b>este navegador</b>, nunca se sube a GitHub.</div>
+          <input id="ai-gemini-key" class="input mono" type="password" placeholder="Pega aquí tu clave (empieza por AIza...)" autocomplete="off" />
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn primary sm" id="ai-save" style="flex:1;">Guardar y activar IA</button>
+            <button type="button" class="btn rose sm" id="ai-clear">Borrar</button>
+          </div>
+          <details style="margin-top:4px;font-size:12px;color:var(--muted);">
+            <summary style="cursor:pointer;font-weight:700;">Avanzado: URL de Cloudflare Worker (para clientes públicos)</summary>
+            <div style="display:grid;gap:6px;margin-top:8px;">
+              <div>Si ya publicaste <code>worker/chat-worker.js</code>, pega la URL aquí para no usar la clave directa en el navegador.</div>
+              <input id="ai-url" class="input mono" placeholder="https://bella-jho-chat.tu-usuario.workers.dev" />
+              <input id="ai-secret" class="input mono" type="password" placeholder="ADMIN_SECRET del Worker (opcional)" />
+            </div>
+          </details>
+        </div>
         <div class="card" style="margin-bottom:12px;display:flex;flex-direction:column;gap:10px;">
           <h2 style="margin:0;font-size:17px;">☀️ / 🌙 Informes del Día</h2>
           <div id="briefing-box" style="display:grid;gap:8px;"></div>
@@ -158,26 +178,6 @@
           <input id="fb-authDomain" class="input mono" placeholder="authDomain (ej. tu-proyecto.firebaseapp.com)" />
           <input id="fb-appId" class="input mono" placeholder="appId" />
           <button type="button" class="btn teal sm" id="fb-save">Guardar credenciales Firebase</button>
-        </div>
-        <div class="card" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <h3 style="margin:0;font-size:15px;">🤖 Activar IA (Gemini Gratis)</h3>
-            <span class="pill amber" id="ai-pill">Motor Local</span>
-          </div>
-          <div style="font-size:12px;color:var(--muted);"><b>Opción fácil (para probar en este celular/PC):</b> pega tu clave gratuita de <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--brand);font-weight:700;">Google AI Studio ↗</a>. Solo se guarda en <b>este navegador</b>, nunca se sube a GitHub.</div>
-          <input id="ai-gemini-key" class="input mono" type="password" placeholder="Pega aquí tu clave (empieza por AIza...)" autocomplete="off" />
-          <div style="display:flex;gap:8px;">
-            <button type="button" class="btn primary sm" id="ai-save" style="flex:1;">Guardar y activar IA</button>
-            <button type="button" class="btn rose sm" id="ai-clear">Borrar</button>
-          </div>
-          <details style="margin-top:4px;font-size:12px;color:var(--muted);">
-            <summary style="cursor:pointer;font-weight:700;">Avanzado: URL de Cloudflare Worker (para clientes públicos)</summary>
-            <div style="display:grid;gap:6px;margin-top:8px;">
-              <div>Si ya publicaste <code>worker/chat-worker.js</code>, pega la URL aquí para no usar la clave directa en el navegador.</div>
-              <input id="ai-url" class="input mono" placeholder="https://bella-jho-chat.tu-usuario.workers.dev" />
-              <input id="ai-secret" class="input mono" type="password" placeholder="ADMIN_SECRET del Worker (opcional)" />
-            </div>
-          </details>
         </div>
       </section>
     </main>
