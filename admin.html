@@ -62,11 +62,14 @@
             <div class="p-grid" id="pos-grid"></div>
           </div>
           <div class="card" style="position:sticky;bottom:calc(var(--nav-h) + 8px);z-index:20;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <b>🧾 Venta actual (<span id="pos-count">0</span>)</b>
-              <button type="button" class="btn rose sm" id="pos-clear">Limpiar</button>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
+              <b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🧾 Venta actual (<span id="pos-count">0</span>)</b>
+              <div style="display:flex;gap:5px;flex-shrink:0;">
+                <button type="button" class="btn sm hide" id="pos-expand-btn" style="padding:4px 8px;font-size:11px;">Ver todos ▾</button>
+                <button type="button" class="btn rose sm" id="pos-clear" style="padding:4px 9px;font-size:11px;">Limpiar</button>
+              </div>
             </div>
-            <div id="pos-cart" style="max-height:150px;overflow-y:auto;font-size:12.5px;"></div>
+            <div id="pos-cart" style="max-height:180px;overflow-y:auto;font-size:12.5px;"></div>
             <div style="display:flex;gap:8px;align-items:center;margin-top:8px;">
               <select id="pos-pay" style="width:140px;">
                 <option value="Efectivo">Efectivo</option>
@@ -358,6 +361,8 @@
     let orders = S.getOrders();
     let sales = S.getSales();
     let posCart = {};
+    let posCartExpanded = false;
+    let posLastAddedId = null;
     let statsDays = 1;
     let statsMode = "1";
     let statsDayOffset = 0;
@@ -474,13 +479,17 @@
       const p = products.find(x => x.id === id);
       if (!p || p.stock <= 0) return;
       posCart[id] = Math.min(p.stock, (posCart[id] || 0) + 1);
+      posLastAddedId = Number(id);
       renderPosCart();
       if (typeof syncDraftFromPosCart === "function") syncDraftFromPosCart();
     };
     window.admPosDec = id => {
       if (!posCart[id]) return;
       if (posCart[id] > 1) posCart[id] -= 1;
-      else delete posCart[id];
+      else {
+        delete posCart[id];
+        if (posLastAddedId === Number(id)) posLastAddedId = null;
+      }
       renderPosCart();
       if (typeof syncDraftFromPosCart === "function") syncDraftFromPosCart();
     };
@@ -488,20 +497,34 @@
       const p = products.find(x => x.id === id);
       if (!p || p.stock <= 0) return;
       posCart[id] = Math.min(p.stock, (posCart[id] || 0) + 1);
+      posLastAddedId = Number(id);
       renderPosCart();
       if (typeof syncDraftFromPosCart === "function") syncDraftFromPosCart();
     };
     window.admPosRm = id => {
       delete posCart[id];
+      if (posLastAddedId === Number(id)) posLastAddedId = null;
       renderPosCart();
       if (typeof syncDraftFromPosCart === "function") syncDraftFromPosCart();
     };
     function renderPosCart() {
       const entries = Object.entries(posCart).map(([id, q]) => ({ p: products.find(x => x.id === Number(id)), q })).filter(e => e.p);
       let tot = 0, cnt = 0;
-      $("pos-cart").innerHTML = entries.map(({ p, q }) => {
-        tot += p.price * q; cnt += q;
-        return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-bottom:1px dashed var(--line);">
+      entries.forEach(({ p, q }) => { tot += p.price * q; cnt += q; });
+      const expBtn = $("pos-expand-btn");
+      if (entries.length <= 1) posCartExpanded = false;
+      if (expBtn) {
+        expBtn.classList.toggle("hide", entries.length <= 1);
+        expBtn.textContent = posCartExpanded ? "Compactar ▴" : `Ver todos (${entries.length}) ▾`;
+      }
+      let visible = entries;
+      let hiddenCount = 0;
+      if (!posCartExpanded && entries.length > 1) {
+        const latest = entries.find(e => e.p.id === posLastAddedId) || entries[entries.length - 1];
+        visible = [latest];
+        hiddenCount = entries.length - 1;
+      }
+      const rowsHtml = visible.map(({ p, q }) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-bottom:1px dashed var(--line);">
           <div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.name}</div>
           <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
             <button type="button" class="btn sm" style="padding:2px 7px;font-size:12px;" onclick="admPosDec(${p.id})" title="Restar">−</button>
@@ -510,17 +533,28 @@
             <b class="mono" style="color:var(--brand);min-width:58px;text-align:right;font-size:11.5px;">${cop(p.price*q)}</b>
             <button type="button" class="btn rose sm" style="padding:2px 6px;font-size:12px;" onclick="admPosRm(${p.id})" title="Quitar">×</button>
           </div>
-        </div>`;
-      }).join("") || `<div style="color:var(--muted);">Toca un producto para agregarlo.</div>`;
+        </div>`).join("");
+      const moreNote = hiddenCount > 0
+        ? `<div style="font-size:11px;color:var(--muted);padding-top:4px;text-align:center;">Mostrando el último agregado · <b>+${hiddenCount} ${hiddenCount === 1 ? "producto más" : "productos más"}</b></div>`
+        : "";
+      $("pos-cart").innerHTML = entries.length
+        ? rowsHtml + moreNote
+        : `<div style="color:var(--muted);">Toca un producto para agregarlo.</div>`;
       $("pos-count").textContent = cnt;
       $("pos-charge").textContent = `Cobrar ${cop(tot)}`;
       $("pos-charge").disabled = cnt === 0;
     }
+    $("pos-expand-btn").onclick = () => {
+      posCartExpanded = !posCartExpanded;
+      renderPosCart();
+    };
     $("pos-pay").onchange = () => {
       if (typeof syncDraftFromPosCart === "function" && Object.keys(posCart).length) syncDraftFromPosCart();
     };
     $("pos-clear").onclick = () => {
       posCart = {};
+      posLastAddedId = null;
+      posCartExpanded = false;
       renderPosCart();
       if (typeof saveDraft === "function") saveDraft(null, { fromPos: true });
     };
