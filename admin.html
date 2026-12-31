@@ -1269,7 +1269,7 @@
       $("stats-hist-count").textContent = `${rows.length} ${rows.length===1?"registro":"registros"}`;
       $("stats-history").innerHTML = rows.length ? rows.map((s, idx) => {
         const ref = s.invoiceId || s.id;
-        const dt = new Date(s.createdAt).toLocaleString("es-CO", { day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit" });
+        const dt = new Date(s.createdAt).toLocaleString("es-CO", { timeZone: "America/Bogota", day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit" });
         const qtyTotal = Array.isArray(s.items) && s.items.length
           ? s.items.reduce((sum, i) => sum + (Number(i.qty) || 1), 0)
           : (s.itemsCount || 1);
@@ -1298,7 +1298,7 @@
       const s = sales.find(x => x.id === saleId);
       if (!s) return;
       const ref = s.invoiceId || s.id;
-      const dt = new Date(s.createdAt).toLocaleString("es-CO", { dateStyle:"medium", timeStyle:"short" });
+      const dt = new Date(s.createdAt).toLocaleString("es-CO", { timeZone: "America/Bogota", dateStyle:"medium", timeStyle:"short" });
       $("invd-title").textContent = editMode ? `✏️ Editar ${ref}` : `🧾 ${ref}`;
       $("invd-sub").textContent = `${dt} · ${s.source || "POS"}`;
       const origItems = Array.isArray(s.items) && s.items.length ? s.items : [];
