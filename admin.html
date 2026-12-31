@@ -419,7 +419,12 @@
       document.querySelectorAll(".nav-it").forEach(el => el.classList.toggle("active", el.dataset.tab === tab));
       if (tab === "orders") renderOrders();
       if (tab === "inv") renderInv();
-      if (tab === "stats") renderStats();
+      if (tab === "stats") {
+        products = S.getProducts();
+        orders = S.getOrders();
+        sales = S.getSales();
+        renderStats();
+      }
       if (tab === "cfg") renderCfg();
     }
     document.querySelectorAll(".nav-it").forEach(el => el.onclick = () => goTab(el.dataset.tab));
@@ -991,12 +996,10 @@
 
       if (statsMode === "1") {
         const hours = [8, 10, 12, 14, 16, 18, 20, 22];
-        const base = new Date(startMs);
         hours.forEach((h, idx) => {
           const prevH = idx === 0 ? 0 : hours[idx - 1];
-          const bStart = new Date(base.getFullYear(), base.getMonth(), base.getDate(), prevH, 0, 0, 0).getTime();
-          const bEnd = new Date(base.getFullYear(), base.getMonth(), base.getDate(), h, 0, 0, 0).getTime();
-          buckets.push({ label: `${h}h`, start: bStart, end: bEnd, val: 0 });
+          const maxH = idx === hours.length - 1 ? 24 : h;
+          buckets.push({ label: `${h}h`, minH: prevH, maxH, val: 0 });
         });
       } else if (statsMode === "week") {
         const dayNames = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -1017,10 +1020,18 @@
         }
       }
 
+      const bogotaHourFmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/Bogota", hour: "2-digit", hour12: false });
       rows.forEach(r => {
-        const t = new Date(r.createdAt).getTime();
-        const hit = buckets.find(b => t >= b.start && t <= b.end) || buckets[buckets.length - 1];
-        if (hit) hit.val += Number(r.total) || 0;
+        if (statsMode === "1") {
+          const rawH = Number(bogotaHourFmt.format(new Date(r.createdAt)));
+          const hh = isNaN(rawH) ? new Date(r.createdAt).getHours() : (rawH % 24);
+          const hit = buckets.find(b => hh >= b.minH && hh < b.maxH) || buckets[buckets.length - 1];
+          if (hit) hit.val += Number(r.total) || 0;
+        } else {
+          const t = new Date(r.createdAt).getTime();
+          const hit = buckets.find(b => t >= b.start && t <= b.end) || buckets[buckets.length - 1];
+          if (hit) hit.val += Number(r.total) || 0;
+        }
       });
 
       const realVals = buckets.map(b => b.val);
