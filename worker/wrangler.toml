@@ -1,0 +1,10 @@
+name = "bella-jho-chat"
+main = "chat-worker.js"
+compatibility_date = "2025-12-01"
+
+[vars]
+GEMINI_MODEL = "gemini-2.5-flash-lite"
+
+# Configura tus secretos así (NO los pegues en este archivo):
+#   npx wrangler secret put GEMINI_API_KEY
+#   npx wrangler secret put ADMIN_SECRET

@@ -11,6 +11,8 @@ window.BJ_FIREBASE_CONFIG = window.BJ_FIREBASE_CONFIG || {
 window.BJ_ADMIN_EMAILS = window.BJ_ADMIN_EMAILS || [
   "beymarjhosrtcarrasquilla@gmail.com"
 ];
+// URL de tu Cloudflare Worker gratuito (ej. "https://bella-jho-chat.tu-usuario.workers.dev")
+window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "";
 
 (function () {
   const KEYS = {
@@ -19,6 +21,7 @@ window.BJ_ADMIN_EMAILS = window.BJ_ADMIN_EMAILS || [
     orders: "bj_v2_orders",
     sales: "bj_v2_sales",
     fbCfg: "bj_v2_firebase_cfg",
+    chatUrl: "bj_v2_chat_api_url",
     theme: "bj_theme"
   };
 
@@ -272,6 +275,17 @@ window.BJ_ADMIN_EMAILS = window.BJ_ADMIN_EMAILS || [
     return true;
   }
 
+  function getChatApiUrl() {
+    return (localStorage.getItem(KEYS.chatUrl) || window.BJ_CHAT_API_URL || "").trim().replace(/\/+$/, "");
+  }
+  function setChatApiUrl(u) {
+    const clean = String(u || "").trim().replace(/\/+$/, "");
+    if (!clean) localStorage.removeItem(KEYS.chatUrl);
+    else localStorage.setItem(KEYS.chatUrl, clean);
+    window.BJ_CHAT_API_URL = clean;
+    return clean;
+  }
+
   // Theme helper
   function getTheme() { return localStorage.getItem(KEYS.theme) || "light"; }
   function applyTheme(t) {
@@ -286,6 +300,7 @@ window.BJ_ADMIN_EMAILS = window.BJ_ADMIN_EMAILS || [
     hasFirebaseConfig,
     initFirebaseIfConfigured,
     saveFirebaseConfig,
+    getChatApiUrl, setChatApiUrl,
     onChange: fn => { listeners.add(fn); return () => listeners.delete(fn); },
     getProducts, saveProducts, updateProduct,
     getInternal, saveInternal, transferBodegaToTienda,

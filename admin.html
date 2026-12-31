@@ -159,6 +159,16 @@
           <input id="fb-appId" class="input mono" placeholder="appId" />
           <button type="button" class="btn teal sm" id="fb-save">Guardar credenciales Firebase</button>
         </div>
+        <div class="card" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h3 style="margin:0;font-size:15px;">🤖 Proxy IA Gratuito (Gemini Flash-Lite)</h3>
+            <span class="pill amber" id="ai-pill">Motor Local</span>
+          </div>
+          <div style="font-size:12px;color:var(--muted);">Pega la URL de tu Worker de Cloudflare (código listo en <code>worker/chat-worker.js</code>). Si está vacío o sin cupo, ambos chats usan automáticamente el motor local sin fallar.</div>
+          <input id="ai-url" class="input mono" placeholder="https://bella-jho-chat.tu-usuario.workers.dev" />
+          <input id="ai-secret" class="input mono" type="password" placeholder="ADMIN_SECRET del Worker (opcional en demo)" />
+          <button type="button" class="btn primary sm" id="ai-save">Guardar conexión IA</button>
+        </div>
       </section>
     </main>
 
@@ -461,7 +471,23 @@
       const pill = $("fb-pill");
       if (S.fbState.mode === "firebase") { pill.className = "pill ok"; pill.textContent = "🟢 Firebase Conectado"; }
       else { pill.className = "pill amber"; pill.textContent = "🟡 Modo Demo Local"; }
+      const aiUrl = S.getChatApiUrl ? S.getChatApiUrl() : "";
+      const aiPill = $("ai-pill");
+      if (aiPill) {
+        aiPill.className = aiUrl ? "pill ok" : "pill amber";
+        aiPill.textContent = aiUrl ? "🟢 Gemini IA Activa" : "🟡 Motor Local";
+      }
+      if ($("ai-url") && !$("ai-url").value) $("ai-url").value = aiUrl;
+      if ($("ai-secret") && !$("ai-secret").value) $("ai-secret").value = localStorage.getItem("bj_v2_admin_secret") || "";
     }
+    $("ai-save").onclick = () => {
+      const u = S.setChatApiUrl($("ai-url").value);
+      const sec = $("ai-secret").value.trim();
+      if (sec) localStorage.setItem("bj_v2_admin_secret", sec);
+      else localStorage.removeItem("bj_v2_admin_secret");
+      renderCfg();
+      toast(u ? "Worker IA conectado (Gemini Gratis)" : "Usando motor local");
+    };
     $("fb-save").onclick = () => {
       const cfg = {
         apiKey: $("fb-apiKey").value.trim(),
@@ -556,8 +582,50 @@
     };
     $("adm-close").onclick = () => $("adm-modal").classList.remove("open");
     $("adm-modal").onclick = e => { if (e.target === $("adm-modal")) $("adm-modal").classList.remove("open"); };
+    const admHistory = [];
+    async function askAdminAI(qRaw) {
+      admHistory.push({ role: "usr", text: qRaw });
+      const api = S.getChatApiUrl ? S.getChatApiUrl() : "";
+      if (!api) return runAdminAI(qRaw);
+      const typing = document.createElement("div");
+      typing.className = "msg bot";
+      typing.textContent = "Consultando inventario...";
+      admLog.appendChild(typing);
+      admLog.scrollTop = admLog.scrollHeight;
+      try {
+        const snapshot = {
+          ventasHoy: todaySalesTotal(),
+          pedidosPendientes: orders.filter(o => o.status === "Nuevo").length,
+          totalSkus: products.length,
+          agotados: products.filter(p => p.stock <= 0).slice(0, 15).map(p => ({ id: p.id, name: p.name, bodega: (internal[String(p.id)] || {}).bodega || 0 })),
+          bajoStock: products.filter(p => p.stock > 0 && p.stock <= (p.min || 2)).slice(0, 15).map(p => ({ id: p.id, name: p.name, tienda: p.stock, bodega: (internal[String(p.id)] || {}).bodega || 0 })),
+          productos: products.slice(0, 150).map(p => {
+            const it = internal[String(p.id)] || {};
+            return { id: p.id, code: p.code, name: p.name, price: p.price, cost: it.cost || 0, tienda: p.stock, bodega: it.bodega || 0 };
+          })
+        };
+        const res = await fetch(api + "/chat/admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Admin-Key": localStorage.getItem("bj_v2_admin_secret") || "" },
+          body: JSON.stringify({ message: qRaw, history: admHistory.slice(-6), snapshot })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        typing.remove();
+        admHistory.push({ role: "bot", text: data.reply || "" });
+        const act = data.action && data.action.type === "transfer" ? {
+          label: data.action.label || `Confirmar pasar ${data.action.qty || 5} u. → Tienda`,
+          run: () => { admMove(Number(data.action.productId), Number(data.action.qty) || 5); addAdmMsg("bot", "Transferencia ejecutada."); }
+        } : undefined;
+        addAdmMsg("bot", data.reply || "Sin respuesta.", act);
+      } catch (e) {
+        typing.remove();
+        runAdminAI(qRaw);
+      }
+    }
+
     document.querySelectorAll("#adm-modal .chip").forEach(ch => {
-      ch.onclick = () => { addAdmMsg("usr", ch.dataset.q); runAdminAI(ch.dataset.q); };
+      ch.onclick = () => { addAdmMsg("usr", ch.dataset.q); askAdminAI(ch.dataset.q); };
     });
     $("adm-form").onsubmit = e => {
       e.preventDefault();
@@ -565,7 +633,7 @@
       if (!v) return;
       $("adm-input").value = "";
       addAdmMsg("usr", v);
-      runAdminAI(v);
+      askAdminAI(v);
     };
     // Voice input (Web Speech API es-CO)
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -576,7 +644,7 @@
       rec.onresult = e => {
         const txt = e.results[0][0].transcript;
         addAdmMsg("usr", txt);
-        runAdminAI(txt);
+        askAdminAI(txt);
       };
       rec.start();
       toast("Escuchando... habla ahora");

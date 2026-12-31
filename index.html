@@ -609,8 +609,43 @@
       if ("speechSynthesis" in window) speechSynthesis.cancel();
     };
     $("chat-modal").onclick = e => { if (e.target === $("chat-modal")) $("chat-modal").classList.remove("open"); };
+    const chatHistory = [];
+    async function askCustomerAI(qRaw) {
+      chatHistory.push({ role: "usr", text: qRaw });
+      const api = S.getChatApiUrl ? S.getChatApiUrl() : "";
+      if (!api) return answerCustomer(qRaw);
+      const typing = document.createElement("div");
+      typing.className = "msg bot";
+      typing.textContent = "Pensando...";
+      chatLog.appendChild(typing);
+      chatLog.scrollTop = chatLog.scrollHeight;
+      try {
+        const res = await fetch(api + "/chat/customer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: qRaw,
+            history: chatHistory.slice(-6),
+            store: STORE,
+            catalog: products.map(p => ({ id: p.id, name: p.name, cat: p.cat, price: p.price, stock: p.stock, code: p.code }))
+          })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        typing.remove();
+        const cards = (data.productIds || []).map(id => products.find(p => p.id === Number(id))).filter(Boolean);
+        if (cards.length) { lastChatResults = cards; lastChatOffset = 0; }
+        const reply = data.reply || "Aquí tienes lo que encontré:";
+        chatHistory.push({ role: "bot", text: reply });
+        addMsg("bot", reply, cards);
+      } catch (e) {
+        typing.remove();
+        answerCustomer(qRaw);
+      }
+    }
+
     document.querySelectorAll("#chat-modal .chip").forEach(ch => {
-      ch.onclick = () => { addMsg("usr", ch.dataset.q); answerCustomer(ch.dataset.q); };
+      ch.onclick = () => { addMsg("usr", ch.dataset.q); askCustomerAI(ch.dataset.q); };
     });
     $("chat-form").onsubmit = e => {
       e.preventDefault();
@@ -618,7 +653,7 @@
       if (!v) return;
       $("chat-input").value = "";
       addMsg("usr", v);
-      answerCustomer(v);
+      askCustomerAI(v);
     };
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     $("chat-mic").onclick = () => {
@@ -628,7 +663,7 @@
       rec.onresult = e => {
         const txt = e.results[0][0].transcript;
         addMsg("usr", txt);
-        answerCustomer(txt);
+        askCustomerAI(txt);
       };
       rec.start();
       toast("Escuchando... dime qué buscas");
