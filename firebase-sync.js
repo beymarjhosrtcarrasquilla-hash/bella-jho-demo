@@ -81,7 +81,10 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
       .filter(s => !deleted.has(Number(s.id)))
       .map(s => {
         const ov = savedById.get(s.id);
-        return ov ? { ...s, ...ov } : { ...s };
+        if (!ov) return { ...s };
+        const mergedItem = { ...s, ...ov };
+        if (!(Number(ov.price) > 0) && Number(s.price) > 0) mergedItem.price = s.price;
+        return mergedItem;
       });
     // Include any brand-new items created in admin
     const seedIds = new Set(seed.map(s => s.id));
