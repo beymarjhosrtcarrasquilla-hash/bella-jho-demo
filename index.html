@@ -138,11 +138,14 @@
           <h3>💬 Asistente Bella Jho</h3>
           <div style="font-size:11px;color:var(--muted);">Precios, disponibilidad y recomendaciones</div>
         </div>
-        <button type="button" class="x-btn" id="chat-close">&times;</button>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button type="button" class="btn icon" id="chat-mute" title="Activar/silenciar voz" aria-label="Voz">🔇</button>
+          <button type="button" class="x-btn" id="chat-close">&times;</button>
+        </div>
       </div>
       <div class="sheet-bd">
         <div class="chips" style="margin-bottom:8px;">
-          <button type="button" class="chip" data-q="Paletas menos de 30000">Paletas ≤ \$30k</button>
+          <button type="button" class="chip" data-q="Paletas menos de 30000">Paletas ≤ $30k</button>
           <button type="button" class="chip" data-q="Base matte">Bases matte</button>
           <button type="button" class="chip" data-q="Skincare Bioaqua">Bioaqua</button>
           <button type="button" class="chip" data-q="Medios de pago">Pagos</button>
@@ -151,6 +154,7 @@
         <div class="chat-log" id="chat-log"></div>
       </div>
       <form class="chat-foot" id="chat-form">
+        <button type="button" class="btn icon" id="chat-mic" title="Hablar (es-CO)" aria-label="Hablar">🎙️</button>
         <input class="input" id="chat-input" placeholder="Pregunta por un producto, precio o envío..." autocomplete="off" />
         <button type="submit" class="btn primary sm">Enviar</button>
       </form>
@@ -449,8 +453,31 @@
       };
     }
 
-    // Chatbot de Clientes (100% real catalog NLP, zero internal costs!)
+    // Chatbot de Clientes (conversación fluida + memoria + corrección de errores + voz es-CO)
     const chatLog = $("chat-log");
+    let chatVoiceOn = false;
+    let lastChatResults = [];
+    let lastChatOffset = 0;
+
+    $("chat-mute").onclick = () => {
+      chatVoiceOn = !chatVoiceOn;
+      $("chat-mute").textContent = chatVoiceOn ? "🔊" : "🔇";
+      if (!chatVoiceOn && "speechSynthesis" in window) speechSynthesis.cancel();
+      toast(chatVoiceOn ? "Respuestas en voz activadas" : "Voz silenciada");
+    };
+
+    function speakIfOn(text) {
+      if (!chatVoiceOn || !("speechSynthesis" in window)) return;
+      try {
+        const clean = text.replace(/[•·]/g, ", ").replace(/\n+/g, ". ");
+        const u = new SpeechSynthesisUtterance(clean);
+        u.lang = "es-CO";
+        u.rate = 1.02;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
     function addMsg(role, text, cards) {
       const m = document.createElement("div");
       m.className = "msg " + role;
@@ -461,54 +488,114 @@
         row.className = "chat-cards";
         row.innerHTML = cards.slice(0, 6).map(p => `
           <div class="chat-p">
-            ${p.img ? `<img src="${p.img}" alt="" />` : `<div style="height:86px;display:flex;align-items:center;justify-content:center;font-size:28px;background:#fff;border-radius:8px;">💄</div>`}
+            ${p.img ? `<img src="${p.img}" alt="${p.name}" loading="lazy" />` : `<div style="height:96px;display:flex;align-items:center;justify-content:center;font-size:28px;background:#fff;border-radius:9px;">💄</div>`}
             <b>${p.name}</b>
-            <div style="font-weight:800;color:var(--brand);font-size:12px;">${cop(p.price)}</div>
-            <div style="display:flex;gap:4px;">
-              <button type="button" class="btn sm" style="flex:1;padding:5px;" onclick="bjOpenProd(${p.id})">Ver</button>
-              ${p.stock > 0 ? `<button type="button" class="btn primary sm" style="flex:1;padding:5px;" onclick="bjAdd(${p.id},1)">+</button>` : ""}
+            <div style="font-weight:800;color:var(--brand);font-size:12.5px;">${cop(p.price)}</div>
+            <div style="display:flex;gap:4px;margin-top:auto;">
+              <button type="button" class="btn sm" style="flex:1;padding:6px;" onclick="bjOpenProd(${p.id})">Ver</button>
+              ${p.stock > 0 ? `<button type="button" class="btn primary sm" style="flex:1;padding:6px;" onclick="bjAdd(${p.id},1)">+</button>` : ""}
             </div>
           </div>`).join("");
         chatLog.appendChild(row);
       }
       chatLog.scrollTop = chatLog.scrollHeight;
+      if (role === "bot") speakIfOn(text);
     }
+
+    function formatSummaryList(items) {
+      return items.slice(0, 4).map(p => `• ${p.name} (${p.price > 0 ? cop(p.price) : "Consultar"})`).join("\n");
+    }
+
     function answerCustomer(qRaw) {
-      const q = norm(qRaw);
+      const q = norm(qRaw).replace(/[¿?¡!.,]/g, " ").replace(/\s+/g, " ").trim();
+
+      // Conversational follow-ups using memory
+      const isFollowUp = /^(cuales|a ver|a verlas|a verlos|ver|verlas|verlos|muestramelas|muestramelos|muestrame|ensename|ensenamelas|dime|dime cuales|si|dale|otra|otras|mas|ver mas|siguientes|mostramelas)$/.test(q);
+      const wantsCheaper = /mas barat|mas economic|menor precio|la mas barat|lo mas barat/.test(q);
+      const wantsPricier = /mas car|premium|mejor|mayor precio/.test(q);
+
+      if ((isFollowUp || wantsCheaper || wantsPricier) && lastChatResults.length) {
+        let pool = [...lastChatResults];
+        if (wantsCheaper) pool.sort((a, b) => (a.price || 999999) - (b.price || 999999));
+        else if (wantsPricier) pool.sort((a, b) => (b.price || 0) - (a.price || 0));
+        else if (/otra|otras|mas|ver mas|siguientes/.test(q)) {
+          lastChatOffset = (lastChatOffset + 4 < pool.length) ? lastChatOffset + 4 : 0;
+        }
+        const slice = pool.slice(lastChatOffset, lastChatOffset + 6);
+        const lead = wantsCheaper ? "Aquí las tienes de la más económica a la más alta:" :
+                     wantsPricier ? "Estas son las opciones de mayor valor:" :
+                     "Aquí te muestro las opciones (desliza las tarjetas o toca Ver):";
+        return addMsg("bot", `${lead}\n${formatSummaryList(slice)}`, slice);
+      }
+
       if (/pago|nequi|daviplata|efectivo|transfer/.test(q)) {
-        return addMsg("bot", `Aceptamos ${STORE.payments.join(", ")}. Puedes armar tu pedido aquí en la pestaña Pedido y te lo confirmamos por WhatsApp (${STORE.whatsappLabel}).`);
+        return addMsg("bot", `Aceptamos ${STORE.payments.join(", ")}. Puedes armar tu pedido en la pestaña Pedido y te lo confirmamos por WhatsApp (${STORE.whatsappLabel}).`);
       }
       if (/envio|domicilio|horario|hora|donde|ubicac|direccion|cali/.test(q)) {
-        return addMsg("bot", `${STORE.delivery}. Horario: ${STORE.hours}. Escríbenos directo al ${STORE.whatsappLabel} para coordinar tu entrega.`);
+        return addMsg("bot", `${STORE.delivery}. Horario: ${STORE.hours}. Escríbenos al ${STORE.whatsappLabel} para coordinar tu entrega.`);
       }
-      if (/hola|buenas|ey|saludos/.test(q) && q.length < 18) {
-        return addMsg("bot", "¡Hola! Soy el asistente de Bella Jho. Dime qué producto buscas (ej. \"paletas\", \"Bioaqua\", \"base matte\" o \"algo de menos de 20000\") y te muestro lo disponible.");
+      if (/^(hola|buenas|buenos dias|buenas tardes|buenas noches|ey|saludos|que tal|hola buenas)$/.test(q)) {
+        return addMsg("bot", "¡Hola! Soy el asistente de Bella Jho. Dime qué buscas (ej. \"paleta económica\", \"base matte\", \"Bioaqua\" o \"algo de menos de 20000\") y te muestro las fotos y precios.");
       }
-      // Budget filter
+      if (/gracias|muchas gracias|excelente|perfecto|listo/.test(q) && q.length < 24) {
+        return addMsg("bot", "¡Con gusto! Si necesitas otra recomendación o quieres armar tu pedido, aquí sigo pendiente.");
+      }
+
+      // Budget & sort intent
       let maxPrice = null;
       const pm = q.match(/(?:menos de|menor a|maximo|hasta|<=?)\s*\$?\s*(\d+)(?:\s*(k|mil))?/);
       if (pm) maxPrice = Number(pm[1]) * (pm[2] ? 1000 : (Number(pm[1]) < 200 ? 1000 : 1));
-      const stop = new Set(["que", "tienes", "tienen", "algo", "para", "con", "sin", "por", "menos", "mas", "de", "del", "la", "el", "un", "una", "en", "los", "las", "me", "quiero", "busco", "precio", "cuesta", "hay", "mil", "hasta"]);
-      const words = q.replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(w => w.length > 2 && !stop.has(w) && !/^\d+$/.test(w));
+      const sortCheap = /economic|barat|accesibl|econom/.test(q);
+      const sortExp = /premium|mejor|alta gama/.test(q);
 
-      let hits = products.filter(p => {
-        if (maxPrice && (p.price <= 0 || p.price > maxPrice)) return false;
-        if (!words.length) return !!p.img && p.stock > 0;
+      // Typo correction & synonym expansion (ej. "plata" -> "paleta", "colores" -> "sombras/tonos/paleta")
+      const corrected = q
+        .replace(/\bplata\b|\bpalte\b|\bpalta\b/g, "paleta")
+        .replace(/\bplato\b/g, "paleta")
+        .replace(/\bsombra\b/g, "sombras")
+        .replace(/\blabial(es)?\b/g, "gloss tinta balsamo")
+        .replace(/\bsuero(s)?\b/g, "serum esencia")
+        .replace(/\bcolores\b|\bcolorida(s)?\b|\bmulticolor\b/g, "tonos sombras paleta")
+        .replace(/\bpestana(s)?\b/g, "pestana pestanina")
+        .replace(/\buna(s)?\b/g, "unas");
+
+      const stop = new Set(["que", "tienes", "tienen", "algo", "para", "con", "sin", "por", "menos", "mas", "de", "del", "la", "el", "un", "una", "en", "los", "las", "me", "quiero", "busco", "precio", "cuesta", "hay", "mil", "hasta", "economica", "economico", "economicas", "barata", "barato", "baratas", "accesible", "cuales", "ver", "verlas"]);
+      const words = corrected.replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(w => w.length > 2 && !stop.has(w) && !/^\d+$/.test(w));
+
+      // Score products so exact matches come first
+      const scored = products.map(p => {
+        if (maxPrice && (p.price <= 0 || p.price > maxPrice)) return null;
         const hay = norm(p.name + " " + p.cat + " " + (p.brand || "") + " " + (p.desc || "") + " " + (p.uso || "") + " " + p.code);
-        return words.some(w => hay.includes(w));
-      });
-      hits.sort((a, b) => (b.stock > 0) - (a.stock > 0) || (!!b.img) - (!!a.img));
+        if (!words.length) return { p, score: (p.img ? 2 : 0) + (p.stock > 0 ? 1 : 0) };
+        const matched = words.filter(w => hay.includes(w));
+        if (!matched.length) return null;
+        return { p, score: matched.length * 10 + (p.img ? 3 : 0) + (p.stock > 0 ? 2 : 0) + (p.price > 0 ? 1 : 0) };
+      }).filter(Boolean);
 
+      if (sortCheap) {
+        scored.sort((a, b) => (b.p.stock > 0) - (a.p.stock > 0) || (a.p.price || 999999) - (b.p.price || 999999) || b.score - a.score);
+      } else if (sortExp) {
+        scored.sort((a, b) => (b.p.stock > 0) - (a.p.stock > 0) || (b.p.price || 0) - (a.p.price || 0) || b.score - a.score);
+      } else {
+        scored.sort((a, b) => b.score - a.score);
+      }
+
+      const hits = scored.map(x => x.p);
       if (hits.length) {
         const avail = hits.filter(x => x.stock > 0);
         if (!avail.length) {
-          const alt = products.filter(x => x.cat === hits[0].cat && x.stock > 0 && x.img).slice(0, 4);
-          return addMsg("bot", `Por ahora "${hits[0].name}" está agotado, pero te muestro opciones similares disponibles:`, alt);
+          const alt = products.filter(x => x.cat === hits[0].cat && x.stock > 0 && x.img).slice(0, 6);
+          lastChatResults = alt; lastChatOffset = 0;
+          return addMsg("bot", `Por ahora "${hits[0].name}" está agotado, pero te recomiendo estas opciones similares:\n${formatSummaryList(alt)}`, alt);
         }
-        const label = maxPrice ? `Opciones disponibles hasta ${cop(maxPrice)}:` : `Encontré ${avail.length} opción${avail.length===1?"":"es"} disponible${avail.length===1?"":"s"}:`;
-        return addMsg("bot", label, avail.slice(0, 6));
+        lastChatResults = avail; lastChatOffset = 0;
+        const n = avail.length;
+        const head = maxPrice ? `Opciones disponibles hasta ${cop(maxPrice)}:` :
+                     sortCheap ? `Encontré ${n} ${n===1?"opción":"opciones"} (ordenadas de la más económica):` :
+                     `Encontré ${n} ${n===1?"opción disponible":"opciones disponibles"}:`;
+        return addMsg("bot", `${head}\n${formatSummaryList(avail)}`, avail.slice(0, 6));
       }
-      addMsg("bot", `No encontré un producto exacto para "${qRaw}". Puedes probar con "paletas", "polvo", "corrector", "Bioaqua" o escribirnos al ${STORE.whatsappLabel}.`);
+      addMsg("bot", `No encontré algo exacto para "${qRaw}". Prueba con "paleta económica", "polvo", "corrector", "Bioaqua" o escríbenos al ${STORE.whatsappLabel}.`);
     }
 
     $("chat-fab").onclick = () => {
@@ -517,7 +604,10 @@
         addMsg("bot", "¡Hola! Pregúntame por cualquier producto, precio, disponibilidad, medios de pago o envíos.");
       }
     };
-    $("chat-close").onclick = () => $("chat-modal").classList.remove("open");
+    $("chat-close").onclick = () => {
+      $("chat-modal").classList.remove("open");
+      if ("speechSynthesis" in window) speechSynthesis.cancel();
+    };
     $("chat-modal").onclick = e => { if (e.target === $("chat-modal")) $("chat-modal").classList.remove("open"); };
     document.querySelectorAll("#chat-modal .chip").forEach(ch => {
       ch.onclick = () => { addMsg("usr", ch.dataset.q); answerCustomer(ch.dataset.q); };
@@ -529,6 +619,19 @@
       $("chat-input").value = "";
       addMsg("usr", v);
       answerCustomer(v);
+    };
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    $("chat-mic").onclick = () => {
+      if (!SR) { toast("Tu navegador no soporta micrófono"); return; }
+      const rec = new SR();
+      rec.lang = "es-CO";
+      rec.onresult = e => {
+        const txt = e.results[0][0].transcript;
+        addMsg("usr", txt);
+        answerCustomer(txt);
+      };
+      rec.start();
+      toast("Escuchando... dime qué buscas");
     };
 
     // Camera barcode lookup
