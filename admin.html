@@ -125,26 +125,27 @@
       <!-- TAB: STATS -->
       <section id="tab-stats" class="hide">
         <div class="card" style="margin-bottom:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <h2 style="margin:0;font-size:17px;">📈 Estadísticas y Caja</h2>
-            <div class="chips" id="stats-range" style="padding:0;">
-              <button type="button" class="chip active" data-r="1">Día</button>
-              <button type="button" class="chip" data-r="week">Semana</button>
-              <button type="button" class="chip" data-r="month">Mes</button>
-              <button type="button" class="chip" data-r="all">Todo</button>
-              <button type="button" class="chip" data-r="custom">Rango</button>
-            </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <h2 style="margin:0;font-size:16.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📈 Estadísticas</h2>
+            <select id="stats-mode-select" aria-label="Periodo de estadísticas" style="width:auto;min-width:118px;padding:6px 10px;font-size:12.5px;font-weight:700;flex-shrink:0;">
+              <option value="1">Día</option>
+              <option value="week">Semana</option>
+              <option value="month">Mes</option>
+              <option value="year">Año</option>
+              <option value="all">Todo</option>
+              <option value="custom">Rango</option>
+            </select>
           </div>
           <div id="stats-week-bar" class="hide" style="margin-top:10px;padding:8px 10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <button type="button" class="btn sm" id="stats-week-prev">‹ Anterior</button>
+              <button type="button" class="btn sm" id="stats-week-prev">‹ Ant.</button>
               <div style="text-align:center;min-width:0;">
                 <div id="stats-week-label" style="font-size:12.5px;font-weight:800;white-space:nowrap;">Hoy</div>
                 <div id="stats-week-sub" style="font-size:10.5px;color:var(--muted);"></div>
               </div>
-              <button type="button" class="btn sm" id="stats-week-next">Siguiente ›</button>
+              <button type="button" class="btn sm" id="stats-week-next">Sig. ›</button>
             </div>
-            <div style="display:flex;align-items:center;justify-content:center;gap:8px;padding-top:6px;border-top:1px dashed var(--line);">
+            <div id="stats-cal-row" style="display:flex;align-items:center;justify-content:center;gap:8px;padding-top:6px;border-top:1px dashed var(--line);">
               <label for="stats-cal-date" id="stats-cal-label" style="font-size:11px;font-weight:700;color:var(--muted);">📅 Ir a fecha:</label>
               <input type="date" id="stats-cal-date" class="input" style="padding:4px 8px;font-size:12px;width:auto;min-width:140px;" />
               <input type="month" id="stats-cal-month" class="input hide" style="padding:4px 8px;font-size:12px;width:auto;min-width:140px;" />
@@ -166,19 +167,19 @@
           </div>
           <div class="kpi-grid" style="margin-top:12px;" id="stats-kpis"></div>
         </div>
-        <div class="card" style="margin-bottom:12px;">
+        <div class="card" style="margin-bottom:12px;overflow:hidden;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
-            <h3 style="margin:0;font-size:14.5px;">📉 Tendencia: Real vs. Proyección</h3>
-            <span class="pill brand" id="stats-trend-badge" style="font-size:11px;">Pico: $0</span>
+            <h3 style="margin:0;font-size:14.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📉 Tendencia: Real vs. Proyección</h3>
+            <span class="pill brand" id="stats-trend-badge" style="font-size:11px;flex-shrink:0;">Pico: $0</span>
           </div>
           <div id="stats-chart" style="width:100%;"></div>
         </div>
-        <div class="card" style="margin-bottom:12px;">
+        <div class="card" style="margin-bottom:12px;overflow:hidden;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
-            <h3 style="margin:0;font-size:14.5px;">🧠 Pulso Predictivo y Reposición</h3>
-            <button type="button" class="btn sm" id="stats-copy-restock" style="font-size:11px;padding:4px 9px;">📋 Copiar lista</button>
+            <h3 style="margin:0;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🧠 Pulso y Reposición</h3>
+            <button type="button" class="btn sm" id="stats-copy-restock" style="font-size:11px;padding:4px 9px;flex-shrink:0;white-space:nowrap;">📋 Copiar lista</button>
           </div>
-          <div id="stats-intel-box" style="display:grid;gap:10px;"></div>
+          <div id="stats-intel-box" style="display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;"></div>
         </div>
         <div class="card" style="margin-bottom:12px;">
           <h3 style="margin:0 0 10px;font-size:14.5px;">Desglose por medio de pago</h3>
@@ -366,6 +367,7 @@
     let statsDayOffset = 0;
     let statsWeekOffset = 0;
     let statsMonthOffset = 0;
+    let statsYearOffset = 0;
 
     function toast(msg) {
       const t = $("toast");
@@ -762,8 +764,15 @@
       const e = new Date(s.getFullYear(), s.getMonth() + 1, 0, 23, 59, 59, 999);
       return { start: s, end: e };
     }
+    function getYearBounds(offset) {
+      const y = new Date().getFullYear() + offset;
+      return {
+        year: y,
+        start: new Date(y, 0, 1, 0, 0, 0, 0),
+        end: new Date(y, 11, 31, 23, 59, 59, 999)
+      };
+    }
     function getWeekOfMonthLabel(monDate) {
-      // Which week of its own month (e.g. Semana 1..5 de dic) based on Thursday of that ISO week
       const thu = new Date(monDate.getFullYear(), monDate.getMonth(), monDate.getDate() + 3);
       const weekNum = Math.ceil(thu.getDate() / 7);
       const mo = thu.toLocaleDateString("es-CO", { month: "short" });
@@ -782,17 +791,21 @@
       return { startMs, endMs: Math.max(endMs, Math.max(...times)), hasSales: true };
     }
     function syncStatsBars() {
+      const sel = $("stats-mode-select");
+      if (sel && sel.value !== statsMode) sel.value = statsMode;
       const wkBar = $("stats-week-bar");
       const allBar = $("stats-all-bar");
       const cuBar = $("stats-custom-bar");
+      const calRow = $("stats-cal-row");
       const calDate = $("stats-cal-date");
       const calMonth = $("stats-cal-month");
       const calLabel = $("stats-cal-label");
-      const showStepBar = statsMode === "1" || statsMode === "week" || statsMode === "month";
+      const showStepBar = statsMode === "1" || statsMode === "week" || statsMode === "month" || statsMode === "year";
       if (wkBar) wkBar.classList.toggle("hide", !showStepBar);
       if (allBar) allBar.classList.toggle("hide", statsMode !== "all");
       if (cuBar) cuBar.classList.toggle("hide", statsMode !== "custom");
-      if (calDate) calDate.classList.toggle("hide", statsMode === "month");
+      if (calRow) calRow.classList.toggle("hide", statsMode === "year");
+      if (calDate) calDate.classList.toggle("hide", statsMode === "month" || statsMode === "year");
       if (calMonth) calMonth.classList.toggle("hide", statsMode !== "month");
 
       if (statsMode === "1") {
@@ -809,7 +822,7 @@
         const wkName = getWeekOfMonthLabel(start);
         const rel = statsWeekOffset === 0 ? "Esta semana" : (statsWeekOffset === -1 ? "Semana anterior" : (statsWeekOffset === 1 ? "Próxima semana" : (statsWeekOffset < 0 ? `Hace ${Math.abs(statsWeekOffset)} sem.` : `En ${statsWeekOffset} sem.`)));
         $("stats-week-sub").textContent = `${wkName} · ${rel}`;
-        if (calLabel) { calLabel.textContent = "📅 Ir a la semana de:"; calLabel.htmlFor = "stats-cal-date"; }
+        if (calLabel) { calLabel.textContent = "📅 Semana de:"; calLabel.htmlFor = "stats-cal-date"; }
         if (calDate) calDate.value = fmtYmd(start);
       } else if (statsMode === "month") {
         const { start } = getMonthBounds(statsMonthOffset);
@@ -820,6 +833,12 @@
           : (statsMonthOffset === -1 ? "Mes anterior" : (statsMonthOffset === 1 ? "Próximo mes" : (statsMonthOffset < 0 ? `Hace ${Math.abs(statsMonthOffset)} meses` : `En ${statsMonthOffset} meses`)));
         if (calLabel) { calLabel.textContent = "📅 Elegir mes:"; calLabel.htmlFor = "stats-cal-month"; }
         if (calMonth) calMonth.value = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}`;
+      } else if (statsMode === "year") {
+        const { year } = getYearBounds(statsYearOffset);
+        $("stats-week-label").textContent = `Año ${year}`;
+        $("stats-week-sub").textContent = statsYearOffset === 0
+          ? "Este año"
+          : (statsYearOffset === -1 ? "Año anterior" : (statsYearOffset === 1 ? "Próximo año" : (statsYearOffset < 0 ? `Hace ${Math.abs(statsYearOffset)} años` : `En ${statsYearOffset} años`)));
       } else if (statsMode === "all") {
         const { startMs, endMs, hasSales } = getAllHistoryBounds();
         const sub = $("stats-all-sub");
@@ -840,21 +859,20 @@
         if (!$("stats-to").value) $("stats-to").value = fmtYmd(new Date());
       }
     }
-    document.querySelectorAll("#stats-range .chip").forEach(ch => {
-      ch.onclick = () => {
-        statsMode = String(ch.dataset.r || "1");
-        if (statsMode === "1") statsDayOffset = 0;
-        if (statsMode === "week") statsWeekOffset = 0;
-        if (statsMode === "month") statsMonthOffset = 0;
-        document.querySelectorAll("#stats-range .chip").forEach(x => x.classList.toggle("active", x === ch));
-        syncStatsBars();
-        renderStats();
-      };
-    });
+    $("stats-mode-select").onchange = () => {
+      statsMode = String($("stats-mode-select").value || "1");
+      if (statsMode === "1") statsDayOffset = 0;
+      if (statsMode === "week") statsWeekOffset = 0;
+      if (statsMode === "month") statsMonthOffset = 0;
+      if (statsMode === "year") statsYearOffset = 0;
+      syncStatsBars();
+      renderStats();
+    };
     $("stats-week-prev").onclick = () => {
       if (statsMode === "1") statsDayOffset -= 1;
       else if (statsMode === "week") statsWeekOffset -= 1;
       else if (statsMode === "month") statsMonthOffset -= 1;
+      else if (statsMode === "year") statsYearOffset -= 1;
       syncStatsBars();
       renderStats();
     };
@@ -862,6 +880,7 @@
       if (statsMode === "1") statsDayOffset += 1;
       else if (statsMode === "week") statsWeekOffset += 1;
       else if (statsMode === "month") statsMonthOffset += 1;
+      else if (statsMode === "year") statsYearOffset += 1;
       syncStatsBars();
       renderStats();
     };
@@ -907,6 +926,10 @@
       }
       if (statsMode === "month") {
         const { start, end } = getMonthBounds(statsMonthOffset);
+        return { startMs: start.getTime(), endMs: end.getTime() };
+      }
+      if (statsMode === "year") {
+        const { start, end } = getYearBounds(statsYearOffset);
         return { startMs: start.getTime(), endMs: end.getTime() };
       }
       if (statsMode === "all") {
@@ -1163,11 +1186,11 @@
           : `<div style="font-size:12px;color:var(--ok);">✅ Todo el inventario está por encima del mínimo.</div>`;
 
         intelBox.innerHTML = `
-          <div style="padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);display:grid;gap:5px;">
+          <div style="padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0;overflow:hidden;">
             <div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;">🔥 Top vendidos del periodo</div>
             ${topHtml}
           </div>
-          <div style="padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);display:grid;gap:5px;">
+          <div style="padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0;overflow:hidden;">
             <div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;">📦 Alertas de reposición (${restockList.length})</div>
             ${rsHtml}
           </div>`;
