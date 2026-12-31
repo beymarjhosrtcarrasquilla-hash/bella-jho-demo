@@ -626,13 +626,27 @@
         };
         let data;
         if (api) {
-          const res = await fetch(api + "/chat/admin", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "X-Admin-Key": localStorage.getItem("bj_v2_admin_secret") || "" },
-            body: JSON.stringify({ message: qRaw, history: admHistory.slice(-6), snapshot })
-          });
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          data = await res.json();
+          let lastErr;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              if (attempt > 0) {
+                typing.textContent = "Reintentando conexión...";
+                await new Promise(r => setTimeout(r, attempt === 1 ? 800 : 1600));
+              }
+              const res = await fetch(api + "/chat/admin", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-Admin-Key": localStorage.getItem("bj_v2_admin_secret") || "" },
+                body: JSON.stringify({ message: qRaw, history: admHistory.slice(-6), snapshot })
+              });
+              if (!res.ok) throw new Error("HTTP " + res.status);
+              data = await res.json();
+              lastErr = null;
+              break;
+            } catch (err) {
+              lastErr = err;
+            }
+          }
+          if (lastErr) throw lastErr;
         } else {
           const sys = [
             `Eres el asistente privado de administración de Bellajho Distribuidores. Responde en español colombiano con cifras reales del SNAPSHOT.`,
@@ -651,8 +665,8 @@
         addAdmMsg("bot", data.reply || "Sin respuesta.", act);
       } catch (e) {
         typing.remove();
-        const errText = String(e.message || e).slice(0, 140);
-        addAdmMsg("bot", `⚠️ No pude conectar con Gemini (${errText}). Te respondo con el motor local:`);
+        console.warn("Admin AI fallback:", e);
+        addAdmMsg("bot", "⏳ La IA estuvo ocupada un momento; te muestro el dato local:");
         runAdminAI(qRaw);
       }
     }

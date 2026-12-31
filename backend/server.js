@@ -81,38 +81,51 @@ async function callGemini(systemPrompt, history, userMessage) {
   let lastErr = "No model responded";
   for (const model of PREFERRED_MODELS) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
-    const r = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemPrompt }] },
-        contents,
-        generationConfig: {
-          temperature: 0.45,
-          maxOutputTokens: 1024,
-          responseMimeType: "application/json"
-        }
-      })
-    });
-    if (!r.ok) {
-      let msg = "";
-      try { const ej = await r.json(); msg = ej?.error?.message || ""; } catch {}
-      lastErr = `${model} HTTP ${r.status}${msg ? ": " + msg.slice(0, 100) : ""}`;
-      if (r.status === 404 || r.status === 429 || r.status === 503) continue;
-      throw new Error(lastErr);
-    }
-    const data = await r.json();
-    let raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    raw = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
-    try {
-      const parsed = JSON.parse(raw);
-      return { ...parsed, _model: model };
-    } catch {
-      const m = raw.match(/\{[\s\S]*\}/);
-      if (m) {
-        try { return { ...JSON.parse(m[0]), _model: model }; } catch {}
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let r;
+      try {
+        r = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: systemPrompt }] },
+            contents,
+            generationConfig: {
+              temperature: 0.45,
+              maxOutputTokens: 1024,
+              responseMimeType: "application/json"
+            }
+          })
+        });
+      } catch (netErr) {
+        lastErr = `${model} network error: ${String(netErr.message || netErr).slice(0, 80)}`;
+        if (attempt === 0) { await new Promise(res => setTimeout(res, 600)); continue; }
+        break;
       }
-      return { reply: raw || "Sin respuesta.", productIds: [], _model: model };
+      if (!r.ok) {
+        let msg = "";
+        try { const ej = await r.json(); msg = ej?.error?.message || ""; } catch {}
+        lastErr = `${model} HTTP ${r.status}${msg ? ": " + msg.slice(0, 100) : ""}`;
+        if (r.status === 429 || r.status === 500 || r.status === 502 || r.status === 503) {
+          if (attempt === 0) { await new Promise(res => setTimeout(res, 600)); continue; }
+          break;
+        }
+        if (r.status === 404) break;
+        throw new Error(lastErr);
+      }
+      const data = await r.json();
+      let raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      raw = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+      try {
+        const parsed = JSON.parse(raw);
+        return { ...parsed, _model: model };
+      } catch {
+        const m = raw.match(/\{[\s\S]*\}/);
+        if (m) {
+          try { return { ...JSON.parse(m[0]), _model: model }; } catch {}
+        }
+        return { reply: raw || "Sin respuesta.", productIds: [], _model: model };
+      }
     }
   }
   throw new Error(lastErr);
