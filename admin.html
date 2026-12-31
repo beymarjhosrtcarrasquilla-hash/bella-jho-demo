@@ -195,7 +195,7 @@
       <div class="sheet-hd">
         <div>
           <h3>🤖 Asistente Administrador</h3>
-          <div style="font-size:11px;color:var(--muted);">Inventario real, márgenes, bodega y caja</div>
+          <div id="adm-sub" style="font-size:11px;color:var(--muted);">Inventario real, márgenes, bodega y caja</div>
         </div>
         <button type="button" class="x-btn" id="adm-close">&times;</button>
       </div>
@@ -211,7 +211,8 @@
       </div>
       <form class="chat-foot" id="adm-form">
         <input class="input" id="adm-input" style="flex:1;min-width:0;" placeholder="Ej: ¿qué falta en vitrina? o pasa 5 Karité..." autocomplete="off" />
-        <button type="button" class="btn sm" id="adm-mic" title="Dictar por voz" aria-label="Dictar por voz" style="width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;border-radius:10px;">🎤</button>
+        <button type="button" class="btn sm" id="adm-call" title="Charla continua por voz" aria-label="Charla continua por voz" style="width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;border-radius:10px;">🎧</button>
+        <button type="button" class="btn sm" id="adm-mic" title="Dictar un mensaje" aria-label="Dictar por voz" style="width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;border-radius:10px;">🎤</button>
         <button type="submit" class="btn primary sm" style="height:38px;flex-shrink:0;">Enviar</button>
       </form>
     </div>
@@ -668,12 +669,16 @@
           label: data.action.label || `Confirmar pasar ${data.action.qty || 5} u. → Tienda`,
           run: () => { admMove(Number(data.action.productId), Number(data.action.qty) || 5); addAdmMsg("bot", "Transferencia ejecutada."); }
         } : undefined;
-        addAdmMsg("bot", data.reply || "Sin respuesta.", act);
+        const replyText = data.reply || "Sin respuesta.";
+        addAdmMsg("bot", replyText, act);
+        return replyText;
       } catch (e) {
         typing.remove();
         console.warn("Admin AI fallback:", e);
         addAdmMsg("bot", "⏳ La IA estuvo ocupada un momento; te muestro el dato local:");
         runAdminAI(qRaw);
+        const lastBot = admLog.querySelector(".msg.bot:last-of-type");
+        return lastBot ? lastBot.textContent : "Listo.";
       }
     }
 
@@ -689,34 +694,110 @@
       askAdminAI(v);
     };
 
-    // Push-to-talk voice dictation (Admin ONLY — no auto-listen, no TTS)
+    // Admin ONLY voice tools: push-to-talk (🎤) + hands-free continuous call mode (🎧)
     (() => {
       const micBtn = $("adm-mic");
-      if (!micBtn) return;
+      const callBtn = $("adm-call");
+      const subEl = $("adm-sub");
+      if (!micBtn || !callBtn) return;
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        micBtn.onclick = () => toast("Tu navegador no soporta dictado por voz; ábrelo en Chrome");
-        return;
-      }
+      const TTS = window.speechSynthesis || null;
+      const defaultSub = "Inventario real, márgenes, bodega y caja";
       let rec = null;
       let listening = false;
-      const resetUI = () => {
+      let callMode = false;
+      let busySpeaking = false;
+      let restartTimer = null;
+
+      function setSub(txt) { if (subEl) subEl.textContent = txt; }
+      function pickSpanishVoice() {
+        if (!TTS) return null;
+        const voices = TTS.getVoices ? TTS.getVoices() : [];
+        return (
+          voices.find(v => /^es-CO/i.test(v.lang)) ||
+          voices.find(v => /^es-US/i.test(v.lang)) ||
+          voices.find(v => /^es-MX/i.test(v.lang)) ||
+          voices.find(v => /^es-ES/i.test(v.lang)) ||
+          voices.find(v => /^es/i.test(v.lang)) ||
+          null
+        );
+      }
+      function cleanForSpeech(text) {
+        return String(text || "")
+          .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
+          .replace(/[*_`#>]+/g, "")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 420);
+      }
+      function speakReply(text, onDone) {
+        if (!TTS) return onDone && onDone();
+        const clean = cleanForSpeech(text);
+        if (!clean) return onDone && onDone();
+        try { TTS.cancel(); } catch {}
+        busySpeaking = true;
+        setSub("🔊 Respondiendo... (toca ⏹ para colgar)");
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          busySpeaking = false;
+          if (onDone) onDone();
+        };
+        const u = new SpeechSynthesisUtterance(clean);
+        u.lang = "es-CO";
+        const v = pickSpanishVoice();
+        if (v) u.voice = v;
+        u.rate = 1.03;
+        u.onend = finish;
+        u.onerror = finish;
+        // Safety fallback in case mobile browser drops onend
+        setTimeout(finish, Math.min(22000, Math.max(4000, clean.length * 85)));
+        try { TTS.speak(u); } catch { finish(); }
+      }
+      function resetMicUI() {
         listening = false;
         micBtn.textContent = "🎤";
         micBtn.classList.remove("primary");
         $("adm-input").placeholder = "Ej: ¿qué falta en vitrina? o pasa 5 Karité...";
-      };
-      micBtn.onclick = () => {
-        if (listening && rec) { try { rec.stop(); } catch {} return resetUI(); }
+      }
+      function stopCallMode(silent) {
+        callMode = false;
+        busySpeaking = false;
+        if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+        if (rec) { try { rec.abort(); } catch {} rec = null; }
+        if (TTS) { try { TTS.cancel(); } catch {} }
+        callBtn.textContent = "🎧";
+        callBtn.classList.remove("teal");
+        resetMicUI();
+        setSub(defaultSub);
+        if (!silent) toast("Llamada de voz finalizada");
+      }
+      window.__stopAdminCall = () => stopCallMode(true);
+
+      function startListening(fromCall) {
+        if (!SR) {
+          toast("Tu navegador no soporta voz; ábrelo en Chrome");
+          return stopCallMode(true);
+        }
+        if (rec) { try { rec.abort(); } catch {} rec = null; }
         rec = new SR();
         rec.lang = "es-CO";
         rec.interimResults = true;
         rec.continuous = false;
         let finalText = "";
+        let heardAnything = false;
+
         rec.onstart = () => {
           listening = true;
-          micBtn.textContent = "⏹";
-          micBtn.classList.add("primary");
+          if (fromCall) {
+            setSub("🟢 En llamada · Escuchando...");
+            callBtn.textContent = "⏹";
+            callBtn.classList.add("teal");
+          } else {
+            micBtn.textContent = "⏹";
+            micBtn.classList.add("primary");
+          }
           $("adm-input").placeholder = "Escuchando...";
         };
         rec.onresult = ev => {
@@ -726,28 +807,85 @@
             if (ev.results[i].isFinal) finalText += t;
             else interim += t;
           }
-          $("adm-input").value = (finalText + interim).trim();
+          const combined = (finalText + interim).trim();
+          if (combined) heardAnything = true;
+          $("adm-input").value = combined;
         };
         rec.onerror = ev => {
-          resetUI();
+          listening = false;
           if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
             toast("Activa el permiso del micrófono en tu navegador");
-          } else if (ev.error !== "aborted" && ev.error !== "no-speech") {
+            stopCallMode(true);
+            return;
+          }
+          if (fromCall && callMode && !busySpeaking && (ev.error === "no-speech" || ev.error === "audio-capture")) {
+            return; // onend will reschedule gently
+          }
+          if (!fromCall && ev.error !== "aborted" && ev.error !== "no-speech") {
             toast("No pude escuchar bien, intenta de nuevo");
           }
         };
-        rec.onend = () => {
+        rec.onend = async () => {
           const text = $("adm-input").value.trim();
-          resetUI();
-          if (text) {
+          resetMicUI();
+          if (fromCall && !callMode) return;
+
+          if (text && heardAnything) {
             $("adm-input").value = "";
+            if (fromCall && /^(colgar|terminar llamada|chao asistente|cerrar llamada)\b/i.test(text)) {
+              addAdmMsg("usr", text);
+              addAdmMsg("bot", "Listo, colgando la llamada. Aquí sigo por escrito.");
+              return stopCallMode(false);
+            }
             addAdmMsg("usr", text);
-            askAdminAI(text);
+            if (fromCall) {
+              setSub("🧠 Pensando...");
+              const reply = await askAdminAI(text);
+              if (!callMode) return;
+              speakReply(reply, () => {
+                if (callMode) {
+                  restartTimer = setTimeout(() => startListening(true), 380);
+                }
+              });
+            } else {
+              askAdminAI(text);
+            }
+          } else if (fromCall && callMode && !busySpeaking) {
+            restartTimer = setTimeout(() => startListening(true), 450);
           }
         };
-        try { rec.start(); } catch { resetUI(); }
+        try { rec.start(); } catch {
+          resetMicUI();
+          if (fromCall && callMode) stopCallMode(true);
+        }
+      }
+
+      if (!SR) {
+        micBtn.onclick = () => toast("Tu navegador no soporta voz; ábrelo en Chrome");
+        callBtn.onclick = () => toast("Tu navegador no soporta llamada de voz; ábrelo en Chrome");
+        return;
+      }
+
+      micBtn.onclick = () => {
+        if (callMode) stopCallMode(true);
+        if (listening && rec) { try { rec.stop(); } catch {} return resetMicUI(); }
+        startListening(false);
+      };
+      callBtn.onclick = () => {
+        if (callMode) return stopCallMode(false);
+        callMode = true;
+        // Unlock TTS on mobile gesture
+        if (TTS) { try { const warm = new SpeechSynthesisUtterance(""); warm.volume = 0; TTS.speak(warm); } catch {} }
+        toast("🎧 Modo llamada activo: habla sin tocar");
+        startListening(true);
       };
     })();
+
+    // Ensure closing modal hangs up any active voice call
+    const _oldClose = $("adm-close").onclick;
+    $("adm-close").onclick = () => { if (window.__stopAdminCall) window.__stopAdminCall(); if (_oldClose) _oldClose(); };
+    const _oldBg = $("adm-modal").onclick;
+    $("adm-modal").onclick = e => { if (e.target === $("adm-modal") && window.__stopAdminCall) window.__stopAdminCall(); if (_oldBg) _oldBg(e); };
 
     // Live sync from index.html orders!
     S.onChange(() => renderAll());
