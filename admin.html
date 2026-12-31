@@ -128,20 +128,31 @@
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <h2 style="margin:0;font-size:17px;">📈 Estadísticas y Caja</h2>
             <div class="chips" id="stats-range" style="padding:0;">
-              <button type="button" class="chip active" data-r="1">Hoy</button>
+              <button type="button" class="chip active" data-r="1">Día</button>
               <button type="button" class="chip" data-r="week">Semana</button>
-              <button type="button" class="chip" data-r="30">30 días</button>
-              <button type="button" class="chip" data-r="365">Todo</button>
+              <button type="button" class="chip" data-r="month">Mes</button>
+              <button type="button" class="chip" data-r="all">Todo</button>
               <button type="button" class="chip" data-r="custom">Rango</button>
             </div>
           </div>
-          <div id="stats-week-bar" class="hide" style="margin-top:10px;padding:8px 10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <button type="button" class="btn sm" id="stats-week-prev">‹ Anterior</button>
-            <div style="text-align:center;min-width:0;">
-              <div id="stats-week-label" style="font-size:12.5px;font-weight:800;white-space:nowrap;">Esta semana</div>
-              <div id="stats-week-sub" style="font-size:10.5px;color:var(--muted);"></div>
+          <div id="stats-week-bar" class="hide" style="margin-top:10px;padding:8px 10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <button type="button" class="btn sm" id="stats-week-prev">‹ Anterior</button>
+              <div style="text-align:center;min-width:0;">
+                <div id="stats-week-label" style="font-size:12.5px;font-weight:800;white-space:nowrap;">Hoy</div>
+                <div id="stats-week-sub" style="font-size:10.5px;color:var(--muted);"></div>
+              </div>
+              <button type="button" class="btn sm" id="stats-week-next">Siguiente ›</button>
             </div>
-            <button type="button" class="btn sm" id="stats-week-next">Siguiente ›</button>
+            <div style="display:flex;align-items:center;justify-content:center;gap:8px;padding-top:6px;border-top:1px dashed var(--line);">
+              <label for="stats-cal-date" id="stats-cal-label" style="font-size:11px;font-weight:700;color:var(--muted);">📅 Ir a fecha:</label>
+              <input type="date" id="stats-cal-date" class="input" style="padding:4px 8px;font-size:12px;width:auto;min-width:140px;" />
+              <input type="month" id="stats-cal-month" class="input hide" style="padding:4px 8px;font-size:12px;width:auto;min-width:140px;" />
+            </div>
+          </div>
+          <div id="stats-all-bar" class="hide" style="margin-top:10px;padding:8px 10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);text-align:center;">
+            <div style="font-size:12px;font-weight:800;">📚 Todo el historial registrado</div>
+            <div id="stats-all-sub" style="font-size:11px;color:var(--muted);margin-top:2px;"></div>
           </div>
           <div id="stats-custom-bar" class="hide" style="margin-top:10px;padding:8px 10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
             <label style="flex:1;min-width:130px;display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:700;color:var(--muted);">
@@ -354,6 +365,7 @@
     let statsMode = "1";
     let statsDayOffset = 0;
     let statsWeekOffset = 0;
+    let statsMonthOffset = 0;
 
     function toast(msg) {
       const t = $("toast");
@@ -744,26 +756,83 @@
       const e = new Date(s.getFullYear(), s.getMonth(), s.getDate(), 23, 59, 59, 999);
       return { start: s, end: e };
     }
+    function getMonthBounds(offset) {
+      const now = new Date();
+      const s = new Date(now.getFullYear(), now.getMonth() + offset, 1, 0, 0, 0, 0);
+      const e = new Date(s.getFullYear(), s.getMonth() + 1, 0, 23, 59, 59, 999);
+      return { start: s, end: e };
+    }
+    function getWeekOfMonthLabel(monDate) {
+      // Which week of its own month (e.g. Semana 1..5 de dic) based on Thursday of that ISO week
+      const thu = new Date(monDate.getFullYear(), monDate.getMonth(), monDate.getDate() + 3);
+      const weekNum = Math.ceil(thu.getDate() / 7);
+      const mo = thu.toLocaleDateString("es-CO", { month: "short" });
+      return `Semana ${weekNum} de ${mo}`;
+    }
+    function getAllHistoryBounds() {
+      const times = sales.map(s => new Date(s.createdAt).getTime()).filter(t => !isNaN(t));
+      const now = new Date();
+      const endMs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
+      if (!times.length) {
+        const startMs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
+        return { startMs, endMs, hasSales: false };
+      }
+      const minD = new Date(Math.min(...times));
+      const startMs = new Date(minD.getFullYear(), minD.getMonth(), minD.getDate(), 0, 0, 0, 0).getTime();
+      return { startMs, endMs: Math.max(endMs, Math.max(...times)), hasSales: true };
+    }
     function syncStatsBars() {
       const wkBar = $("stats-week-bar");
+      const allBar = $("stats-all-bar");
       const cuBar = $("stats-custom-bar");
-      const showStepBar = statsMode === "1" || statsMode === "week";
+      const calDate = $("stats-cal-date");
+      const calMonth = $("stats-cal-month");
+      const calLabel = $("stats-cal-label");
+      const showStepBar = statsMode === "1" || statsMode === "week" || statsMode === "month";
       if (wkBar) wkBar.classList.toggle("hide", !showStepBar);
+      if (allBar) allBar.classList.toggle("hide", statsMode !== "all");
       if (cuBar) cuBar.classList.toggle("hide", statsMode !== "custom");
+      if (calDate) calDate.classList.toggle("hide", statsMode === "month");
+      if (calMonth) calMonth.classList.toggle("hide", statsMode !== "month");
+
       if (statsMode === "1") {
         const { start } = getDayBounds(statsDayOffset);
-        $("stats-week-label").textContent = start.toLocaleDateString("es-CO", { weekday: "short", day: "2-digit", month: "short" });
+        $("stats-week-label").textContent = start.toLocaleDateString("es-CO", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
         $("stats-week-sub").textContent = statsDayOffset === 0
           ? "Hoy"
           : (statsDayOffset === -1 ? "Ayer" : (statsDayOffset === 1 ? "Mañana" : (statsDayOffset < 0 ? `Hace ${Math.abs(statsDayOffset)} días` : `En ${statsDayOffset} días`)));
+        if (calLabel) { calLabel.textContent = "📅 Ir al día:"; calLabel.htmlFor = "stats-cal-date"; }
+        if (calDate) calDate.value = fmtYmd(start);
       } else if (statsMode === "week") {
         const { start, end } = getWeekBounds(statsWeekOffset);
         $("stats-week-label").textContent = `${fmtShort(start)} – ${fmtShort(end)}`;
-        $("stats-week-sub").textContent = statsWeekOffset === 0
-          ? "Esta semana"
-          : (statsWeekOffset === -1 ? "Semana anterior" : (statsWeekOffset === 1 ? "Próxima semana" : (statsWeekOffset < 0 ? `Hace ${Math.abs(statsWeekOffset)} semanas` : `En ${statsWeekOffset} semanas`)));
-      }
-      if (statsMode === "custom") {
+        const wkName = getWeekOfMonthLabel(start);
+        const rel = statsWeekOffset === 0 ? "Esta semana" : (statsWeekOffset === -1 ? "Semana anterior" : (statsWeekOffset === 1 ? "Próxima semana" : (statsWeekOffset < 0 ? `Hace ${Math.abs(statsWeekOffset)} sem.` : `En ${statsWeekOffset} sem.`)));
+        $("stats-week-sub").textContent = `${wkName} · ${rel}`;
+        if (calLabel) { calLabel.textContent = "📅 Ir a la semana de:"; calLabel.htmlFor = "stats-cal-date"; }
+        if (calDate) calDate.value = fmtYmd(start);
+      } else if (statsMode === "month") {
+        const { start } = getMonthBounds(statsMonthOffset);
+        const label = start.toLocaleDateString("es-CO", { month: "long", year: "numeric" });
+        $("stats-week-label").textContent = label.charAt(0).toUpperCase() + label.slice(1);
+        $("stats-week-sub").textContent = statsMonthOffset === 0
+          ? "Este mes"
+          : (statsMonthOffset === -1 ? "Mes anterior" : (statsMonthOffset === 1 ? "Próximo mes" : (statsMonthOffset < 0 ? `Hace ${Math.abs(statsMonthOffset)} meses` : `En ${statsMonthOffset} meses`)));
+        if (calLabel) { calLabel.textContent = "📅 Elegir mes:"; calLabel.htmlFor = "stats-cal-month"; }
+        if (calMonth) calMonth.value = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}`;
+      } else if (statsMode === "all") {
+        const { startMs, endMs, hasSales } = getAllHistoryBounds();
+        const sub = $("stats-all-sub");
+        if (sub) {
+          if (!hasSales) sub.textContent = "Aún no hay facturas registradas.";
+          else {
+            const dS = new Date(startMs).toLocaleDateString("es-CO", { day: "2-digit", month: "short", year: "numeric" });
+            const dE = new Date(endMs).toLocaleDateString("es-CO", { day: "2-digit", month: "short", year: "numeric" });
+            const spanDays = Math.max(1, Math.round((endMs - startMs) / 86400000) + 1);
+            sub.textContent = `Desde ${dS} hasta ${dE} (${spanDays} ${spanDays === 1 ? "día" : "días"} · ${sales.length} ${sales.length === 1 ? "venta" : "ventas"})`;
+          }
+        }
+      } else if (statsMode === "custom") {
         if (!$("stats-from").value) {
           const d0 = new Date(); d0.setDate(d0.getDate() - 6);
           $("stats-from").value = fmtYmd(d0);
@@ -776,7 +845,7 @@
         statsMode = String(ch.dataset.r || "1");
         if (statsMode === "1") statsDayOffset = 0;
         if (statsMode === "week") statsWeekOffset = 0;
-        if (statsMode !== "week" && statsMode !== "custom") statsDays = Number(statsMode) || 1;
+        if (statsMode === "month") statsMonthOffset = 0;
         document.querySelectorAll("#stats-range .chip").forEach(x => x.classList.toggle("active", x === ch));
         syncStatsBars();
         renderStats();
@@ -784,13 +853,42 @@
     });
     $("stats-week-prev").onclick = () => {
       if (statsMode === "1") statsDayOffset -= 1;
-      else statsWeekOffset -= 1;
+      else if (statsMode === "week") statsWeekOffset -= 1;
+      else if (statsMode === "month") statsMonthOffset -= 1;
       syncStatsBars();
       renderStats();
     };
     $("stats-week-next").onclick = () => {
       if (statsMode === "1") statsDayOffset += 1;
-      else statsWeekOffset += 1;
+      else if (statsMode === "week") statsWeekOffset += 1;
+      else if (statsMode === "month") statsMonthOffset += 1;
+      syncStatsBars();
+      renderStats();
+    };
+    $("stats-cal-date").onchange = () => {
+      const raw = $("stats-cal-date").value;
+      if (!raw) return;
+      const picked = new Date(raw + "T12:00:00");
+      const now = new Date();
+      const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
+      if (statsMode === "1") {
+        statsDayOffset = Math.round((picked - todayMid) / 86400000);
+      } else if (statsMode === "week") {
+        const { start: thisMon } = getWeekBounds(0);
+        const pDay = picked.getDay();
+        const pMon = new Date(picked.getFullYear(), picked.getMonth(), picked.getDate() + (pDay === 0 ? -6 : 1 - pDay), 12, 0, 0);
+        const tMon = new Date(thisMon.getFullYear(), thisMon.getMonth(), thisMon.getDate(), 12, 0, 0);
+        statsWeekOffset = Math.round((pMon - tMon) / (7 * 86400000));
+      }
+      syncStatsBars();
+      renderStats();
+    };
+    $("stats-cal-month").onchange = () => {
+      const raw = $("stats-cal-month").value;
+      if (!raw) return;
+      const [y, m] = raw.split("-").map(Number);
+      const now = new Date();
+      statsMonthOffset = (y - now.getFullYear()) * 12 + (m - 1 - now.getMonth());
       syncStatsBars();
       renderStats();
     };
@@ -807,6 +905,14 @@
         const { start, end } = getWeekBounds(statsWeekOffset);
         return { startMs: start.getTime(), endMs: end.getTime() };
       }
+      if (statsMode === "month") {
+        const { start, end } = getMonthBounds(statsMonthOffset);
+        return { startMs: start.getTime(), endMs: end.getTime() };
+      }
+      if (statsMode === "all") {
+        const { startMs, endMs } = getAllHistoryBounds();
+        return { startMs, endMs };
+      }
       if (statsMode === "custom") {
         const fRaw = $("stats-from").value;
         const tRaw = $("stats-to").value;
@@ -820,8 +926,8 @@
         }
         return { startMs, endMs };
       }
-      const days = Number(statsMode) || 30;
-      return { startMs: Date.now() - days * 86400000, endMs: Date.now() + 86400000 };
+      const { startMs, endMs } = getAllHistoryBounds();
+      return { startMs, endMs };
     }
     function renderTrendChart(rows, startMs, endMs) {
       const box = $("stats-chart");
