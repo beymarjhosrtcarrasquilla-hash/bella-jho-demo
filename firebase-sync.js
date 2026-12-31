@@ -312,10 +312,12 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "";
       .map(m => String(m.name || "").replace(/^models\//, ""))
       .filter(n => n && !/embedding|imagen|veo|tts|audio|live|gemma|bisect|robotics/i.test(n));
 
-    // Prioriza los más rápidos y gratuitos (flash-lite -> flash -> pro)
+    // Prioriza los alias activos y gratuitos (flash-lite-latest -> flash-latest -> 2.5 -> pro)
     const score = n => {
       let s = 0;
-      if (/flash-lite/i.test(n)) s += 50;
+      if (n === "gemini-flash-lite-latest") s += 100;
+      else if (n === "gemini-flash-latest") s += 90;
+      else if (/flash-lite/i.test(n)) s += 50;
       else if (/flash/i.test(n)) s += 40;
       else if (/pro/i.test(n)) s += 10;
       if (/preview|exp/i.test(n)) s -= 5;

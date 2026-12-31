@@ -1,0 +1,219 @@
+import http from "node:http";
+
+const PORT = Number(process.env.PORT || 8080);
+const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || "").trim();
+const ADMIN_SECRET = (process.env.ADMIN_SECRET || "1234").trim();
+const PREFERRED_MODELS = (
+  process.env.GEMINI_MODELS ||
+  "gemini-flash-lite-latest,gemini-flash-latest,gemini-2.5-flash"
+)
+  .split(",")
+  .map(s => s.trim())
+  .filter(Boolean);
+
+const ALLOWED_ORIGINS = new Set([
+  "https://beymarjhosrtcarrasquilla-hash.github.io",
+  "http://localhost:8080",
+  "http://localhost:3000",
+  "http://127.0.0.1:8080"
+]);
+
+function corsHeaders(origin) {
+  const allow = origin && ALLOWED_ORIGINS.has(origin) ? origin : "https://beymarjhosrtcarrasquilla-hash.github.io";
+  return {
+    "Access-Control-Allow-Origin": allow,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, X-Admin-Key",
+    "Vary": "Origin"
+  };
+}
+
+function sendJson(res, status, data, origin) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": Buffer.byteLength(body),
+    ...corsHeaders(origin)
+  });
+  res.end(body);
+}
+
+function readBody(req, maxBytes = 250_000) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", chunk => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error("Payload too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      try {
+        const raw = Buffer.concat(chunks).toString("utf8");
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        reject(new Error("Invalid JSON"));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+async function callGemini(systemPrompt, history, userMessage) {
+  if (!GEMINI_API_KEY) throw new Error("GEMINI_API_KEY not configured on server");
+
+  const contents = [];
+  if (Array.isArray(history)) {
+    for (const h of history.slice(-6)) {
+      if (!h || !h.text) continue;
+      contents.push({
+        role: h.role === "usr" ? "user" : "model",
+        parts: [{ text: String(h.text).slice(0, 500) }]
+      });
+    }
+  }
+  contents.push({ role: "user", parts: [{ text: String(userMessage).slice(0, 800) }] });
+
+  let lastErr = "No model responded";
+  for (const model of PREFERRED_MODELS) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: systemPrompt }] },
+        contents,
+        generationConfig: { temperature: 0.45, maxOutputTokens: 500 }
+      })
+    });
+    if (!r.ok) {
+      let msg = "";
+      try { const ej = await r.json(); msg = ej?.error?.message || ""; } catch {}
+      lastErr = `${model} HTTP ${r.status}${msg ? ": " + msg.slice(0, 100) : ""}`;
+      if (r.status === 404 || r.status === 429 || r.status === 503) continue;
+      throw new Error(lastErr);
+    }
+    const data = await r.json();
+    let raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    raw = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+    try {
+      const parsed = JSON.parse(raw);
+      return { ...parsed, _model: model };
+    } catch {
+      const m = raw.match(/\{[\s\S]*\}/);
+      if (m) {
+        try { return { ...JSON.parse(m[0]), _model: model }; } catch {}
+      }
+      return { reply: raw || "Sin respuesta.", productIds: [], _model: model };
+    }
+  }
+  throw new Error(lastErr);
+}
+
+const server = http.createServer(async (req, res) => {
+  const origin = req.headers.origin || "";
+  const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, corsHeaders(origin));
+    return res.end();
+  }
+
+  if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) {
+    return sendJson(res, 200, {
+      ok: true,
+      service: "bella-jho-chat-backend",
+      configured: Boolean(GEMINI_API_KEY),
+      models: PREFERRED_MODELS
+    }, origin);
+  }
+
+  if (req.method !== "POST") {
+    return sendJson(res, 405, { error: "Method not allowed" }, origin);
+  }
+
+  let payload;
+  try {
+    payload = await readBody(req);
+  } catch (e) {
+    return sendJson(res, 400, { error: e.message }, origin);
+  }
+
+  try {
+    if (url.pathname === "/chat/customer") {
+      const { message, history = [], catalog = [], store = {} } = payload;
+      if (!message) return sendJson(res, 400, { error: "Empty message" }, origin);
+
+      const compact = Array.isArray(catalog)
+        ? catalog.slice(0, 160).map(p => ({
+            id: p.id, name: p.name, cat: p.cat, price: p.price, stock: p.stock, code: p.code
+          }))
+        : [];
+
+      const sys = [
+        `Eres el asistente virtual de ventas de "${store.name || "Bella Jho Distribuidores"}" en Colombia.`,
+        `Habla natural, amable, cercano y breve en español colombiano.`,
+        `Si te preguntan "¿con quién hablo?", "¿quién eres?", "¿cómo estás?" o cualquier charla casual, responde de forma natural y amable sin decir que no encontraste productos.`,
+        `Medios de pago: ${(store.payments || ["Efectivo", "Nequi", "Daviplata"]).join(", ")}.`,
+        `WhatsApp pedidos: ${store.whatsappLabel || "318 885 17 11"}.`,
+        `Envíos: ${store.delivery || "Domicilio local y envíos nacionales"}.`,
+        `Horario: ${store.hours || "Lun–Sáb 9:00 a. m. – 7:00 p. m."}.`,
+        `REGLAS ESTRICTAS:`,
+        `1. Solo recomienda productos reales que estén en CATALOGO. Nunca inventes productos ni precios.`,
+        `2. Si price es 0, di "por confirmar por WhatsApp".`,
+        `3. Si stock es 0, dilo con honestidad y sugiere alternativas disponibles.`,
+        `4. NUNCA menciones costos, proveedores, márgenes ni stock de bodega.`,
+        `5. Entiende errores de escritura (ej. "plata de colores" = "paleta de sombras").`,
+        `6. Responde SIEMPRE JSON válido SIN texto extra ni markdown: {"reply":"texto natural","productIds":[1,2]}`,
+        `   (productIds: hasta 6 IDs numéricos reales del CATALOGO; [] si es charla casual o info).`,
+        `CATALOGO: ${JSON.stringify(compact)}`
+      ].join("\n");
+
+      const out = await callGemini(sys, history, message);
+      return sendJson(res, 200, {
+        reply: String(out.reply || "No pude generar respuesta."),
+        productIds: Array.isArray(out.productIds)
+          ? out.productIds.slice(0, 6).map(Number).filter(n => !Number.isNaN(n))
+          : [],
+        _model: out._model
+      }, origin);
+    }
+
+    if (url.pathname === "/chat/admin") {
+      const provided = String(req.headers["x-admin-key"] || "").trim();
+      if (ADMIN_SECRET && provided !== ADMIN_SECRET) {
+        return sendJson(res, 401, { error: "No autorizado" }, origin);
+      }
+      const { message, history = [], snapshot = {} } = payload;
+      if (!message) return sendJson(res, 400, { error: "Empty message" }, origin);
+
+      const sys = [
+        `Eres el asistente privado de administración de Bella Jho Distribuidores en Colombia.`,
+        `Habla natural, directo y preciso en español colombiano con cifras reales del SNAPSHOT.`,
+        `Si te preguntan quién eres o cómo estás, responde natural.`,
+        `Si piden pasar unidades de bodega a tienda (ej. "pasa 5 Karité Rose"), devuelve action: {"type":"transfer","productId":ID,"qty":N,"label":"Confirmar pasar N u. a vitrina"}.`,
+        `Responde SIEMPRE JSON válido SIN texto extra ni markdown: {"reply":"respuesta clara","action":null}`,
+        `SNAPSHOT: ${JSON.stringify(snapshot).slice(0, 14000)}`
+      ].join("\n");
+
+      const out = await callGemini(sys, history, message);
+      return sendJson(res, 200, {
+        reply: String(out.reply || "Sin respuesta."),
+        action: out.action && out.action.type === "transfer" ? out.action : null,
+        _model: out._model
+      }, origin);
+    }
+
+    return sendJson(res, 404, { error: "Not found" }, origin);
+  } catch (e) {
+    return sendJson(res, 502, { error: String(e.message || e) }, origin);
+  }
+});
+
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`Bella Jho Chat Backend listening on :${PORT} (models: ${PREFERRED_MODELS.join(", ")})`);
+});
