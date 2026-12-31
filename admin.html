@@ -51,8 +51,9 @@
         <div class="kpi-grid" style="margin-bottom:12px;" id="pos-kpis"></div>
         <div style="display:grid;gap:12px;grid-template-columns:1fr;" id="pos-layout">
           <div class="card">
-            <div style="display:flex;gap:8px;margin-bottom:10px;">
-              <input id="pos-search" class="input" placeholder="Buscar producto o SKU para cobrar..." />
+            <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center;">
+              <input id="pos-search" class="input" style="flex:1;min-width:0;" placeholder="Buscar producto o SKU para cobrar..." />
+              <button type="button" class="btn primary sm" id="pos-voice-btn" title="Facturar por voz con el asistente" aria-label="Facturar por voz" style="height:40px;padding:0 12px;flex-shrink:0;white-space:nowrap;">🎤 Voz</button>
             </div>
             <div class="p-grid" id="pos-grid"></div>
           </div>
@@ -1012,6 +1013,19 @@
     $("adm-close").onclick = () => { if (window.__stopAdminCall) window.__stopAdminCall(); if (_oldClose) _oldClose(); };
     const _oldBg = $("adm-modal").onclick;
     $("adm-modal").onclick = e => { if (e.target === $("adm-modal") && window.__stopAdminCall) window.__stopAdminCall(); if (_oldBg) _oldBg(e); };
+
+    // Quick POS button: open assistant and start voice dictation to draft an invoice
+    const posVoiceBtn = $("pos-voice-btn");
+    if (posVoiceBtn) {
+      posVoiceBtn.onclick = () => {
+        $("adm-modal").classList.add("open");
+        if (!admLog.children.length) {
+          addAdmMsg("bot", "Dicta lo que vendiste y el medio de pago (ej: \"vendí 2 paletas Kuromi y 1 protector solar por Nequi\"). Te armo la factura para confirmar.");
+        }
+        const mic = $("adm-mic");
+        if (mic) setTimeout(() => mic.click(), 180);
+      };
+    }
 
     // Live sync from index.html orders!
     S.onChange(() => renderAll());
