@@ -62,6 +62,14 @@
               <button type="button" class="btn rose sm" id="pos-clear">Limpiar</button>
             </div>
             <div id="pos-cart" style="max-height:150px;overflow-y:auto;font-size:12.5px;"></div>
+            <div style="display:flex;gap:6px;align-items:center;margin-top:8px;">
+              <input id="pos-disc-val" class="input" type="number" min="0" inputmode="numeric" placeholder="Descuento (0)" style="flex:1;min-width:0;padding:8px 10px;" />
+              <select id="pos-disc-type" aria-label="Tipo de descuento" style="width:72px;padding:8px 6px;">
+                <option value="cop">$</option>
+                <option value="pct">%</option>
+              </select>
+            </div>
+            <div id="pos-disc-info" class="hide" style="font-size:11.5px;color:var(--ok);margin-top:5px;font-weight:700;"></div>
             <div style="display:flex;gap:8px;align-items:center;margin-top:8px;">
               <select id="pos-pay" style="width:140px;">
                 <option value="Efectivo">Efectivo</option>
@@ -336,6 +344,9 @@
       const list = products.filter(p => p.price > 0 && (!q || norm(p.name + " " + p.code).includes(q))).slice(0, 12);
       $("pos-grid").innerHTML = list.map(p => `
         <button type="button" class="p-card" style="text-align:left;cursor:pointer;" onclick="admPosAdd(${p.id})" ${p.stock<=0?"disabled":""}>
+          <div style="width:100%;height:70px;border-radius:10px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;">
+            ${p.img ? `<img src="${p.img}" alt="${p.name}" loading="lazy" style="width:100%;height:100%;object-fit:contain;padding:3px;" />` : `<span style="font-size:22px;">💄</span>`}
+          </div>
           <div style="font-size:11px;font-weight:800;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.4em;">${p.name}</div>
           <div style="display:flex;justify-content:space-between;width:100%;font-size:12px;">
             <b style="color:var(--brand);">${cop(p.price)}</b>
@@ -350,27 +361,55 @@
       posCart[id] = Math.min(p.stock, (posCart[id] || 0) + 1);
       renderPosCart();
     };
+    function calcPosDiscount(subtotal) {
+      const raw = Math.max(0, Number($("pos-disc-val").value) || 0);
+      const type = $("pos-disc-type").value;
+      const amt = type === "pct" ? Math.round(subtotal * Math.min(100, raw) / 100) : Math.min(subtotal, Math.round(raw));
+      return { raw, type, amt, total: Math.max(0, subtotal - amt) };
+    }
     function renderPosCart() {
       const entries = Object.entries(posCart).map(([id, q]) => ({ p: products.find(x => x.id === Number(id)), q })).filter(e => e.p);
-      let tot = 0, cnt = 0;
+      let subtotal = 0, cnt = 0;
       $("pos-cart").innerHTML = entries.map(({ p, q }) => {
-        tot += p.price * q; cnt += q;
+        subtotal += p.price * q; cnt += q;
         return `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--line);"><span>${q}x ${p.name.slice(0,26)}</span><b>${cop(p.price*q)}</b></div>`;
       }).join("") || `<div style="color:var(--muted);">Toca un producto para agregarlo.</div>`;
+      const d = calcPosDiscount(subtotal);
+      const info = $("pos-disc-info");
+      if (cnt > 0 && d.amt > 0) {
+        info.classList.remove("hide");
+        info.textContent = `Subtotal ${cop(subtotal)} · Desc. ${d.type === "pct" ? `${Math.min(100, d.raw)}% (` : ""}-${cop(d.amt)}${d.type === "pct" ? ")" : ""}`;
+      } else {
+        info.classList.add("hide");
+        info.textContent = "";
+      }
       $("pos-count").textContent = cnt;
-      $("pos-charge").textContent = `Cobrar ${cop(tot)}`;
+      $("pos-charge").textContent = `Cobrar ${cop(d.total)}`;
       $("pos-charge").disabled = cnt === 0;
     }
-    $("pos-clear").onclick = () => { posCart = {}; renderPosCart(); };
+    $("pos-disc-val").oninput = renderPosCart;
+    $("pos-disc-type").onchange = renderPosCart;
+    $("pos-clear").onclick = () => { posCart = {}; $("pos-disc-val").value = ""; renderPosCart(); };
     $("pos-charge").onclick = () => {
       const entries = Object.entries(posCart).map(([id, q]) => ({ p: products.find(x => x.id === Number(id)), q })).filter(e => e.p);
       if (!entries.length) return;
-      const total = entries.reduce((a, e) => a + e.p.price * e.q, 0);
+      const subtotal = entries.reduce((a, e) => a + e.p.price * e.q, 0);
+      const d = calcPosDiscount(subtotal);
+      const total = d.total;
       const payment = $("pos-pay").value;
       entries.forEach(e => S.updateProduct(e.p.id, { stock: Math.max(0, e.p.stock - e.q) }));
-      S.recordSale({ total, payment, items: entries.map(e => ({ id: e.p.id, name: e.p.name, qty: e.q, price: e.p.price })), source: "POS" });
+      S.recordSale({
+        total,
+        subtotal,
+        discount: d.amt,
+        discountType: d.amt > 0 ? d.type : null,
+        payment,
+        items: entries.map(e => ({ id: e.p.id, name: e.p.name, qty: e.q, price: e.p.price })),
+        source: "POS"
+      });
       posCart = {};
-      toast(`Venta registrada: ${cop(total)} (${payment})`);
+      $("pos-disc-val").value = "";
+      toast(`Venta registrada: ${cop(total)}${d.amt > 0 ? ` (desc. -${cop(d.amt)})` : ""} (${payment})`);
       renderAll();
     };
 
@@ -432,7 +471,14 @@
         const margin = (p.price > 0 && it.cost > 0) ? Math.round(((p.price - it.cost) / p.price) * 100) + "%" : "—";
         const bCls = p.stock <= 0 ? "b-out" : p.stock <= (p.min || 2) ? "b-low" : "b-ok";
         return `<tr>
-          <td><b>${p.name}</b><div class="mono" style="font-size:10.5px;color:var(--muted);">${p.code}</div></td>
+          <td>
+            <div style="display:flex;align-items:center;gap:8px;min-width:170px;">
+              <div style="width:40px;height:40px;flex-shrink:0;border-radius:9px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;">
+                ${p.img ? `<img src="${p.img}" alt="${p.name}" loading="lazy" style="width:100%;height:100%;object-fit:contain;padding:2px;" />` : `<span style="font-size:16px;">💄</span>`}
+              </div>
+              <div style="min-width:0;"><b>${p.name}</b><div class="mono" style="font-size:10.5px;color:var(--muted);">${p.code}</div></div>
+            </div>
+          </td>
           <td class="mono">${p.price>0?cop(p.price):"Pend."}</td>
           <td class="mono" style="color:var(--muted);">${it.cost>0?cop(it.cost):"—"}</td>
           <td class="mono">${margin}</td>
