@@ -645,8 +645,8 @@
         addAdmMsg("bot", data.reply || "Sin respuesta.", act);
       } catch (e) {
         typing.remove();
-        toast("Error IA: " + String(e.message || e).slice(0, 60));
-        console.warn("Admin AI error:", e);
+        const errText = String(e.message || e).slice(0, 140);
+        addAdmMsg("bot", `⚠️ No pude conectar con Gemini (${errText}). Te respondo con el motor local:`);
         runAdminAI(qRaw);
       }
     }

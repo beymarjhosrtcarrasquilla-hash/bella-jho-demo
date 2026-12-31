@@ -136,7 +136,7 @@
       <div class="sheet-hd">
         <div>
           <h3>💬 Asistente Bella Jho</h3>
-          <div style="font-size:11px;color:var(--muted);">Precios, disponibilidad y recomendaciones</div>
+          <div id="chat-sub" style="font-size:11px;color:var(--muted);">Precios, disponibilidad y recomendaciones</div>
         </div>
         <button type="button" class="x-btn" id="chat-close">&times;</button>
       </div>
@@ -509,6 +509,9 @@
       if (/envio|domicilio|horario|hora|donde|ubicac|direccion|cali/.test(q)) {
         return addMsg("bot", `${STORE.delivery}. Horario: ${STORE.hours}. Escríbenos al ${STORE.whatsappLabel} para coordinar tu entrega.`);
       }
+      if (/quien eres|con quien hablo|eres una ia|eres un bot|como te llamas|quien me atiende|quien me responde/.test(q)) {
+        return addMsg("bot", `¡Hola! Soy el asistente virtual de ${STORE.name}. Puedo ayudarte a buscar productos, ver precios, disponibilidad, medios de pago y coordinar tu pedido por WhatsApp (${STORE.whatsappLabel}).`);
+      }
       if (/^(hola|buenas|buenos dias|buenas tardes|buenas noches|ey|saludos|que tal|hola buenas)$/.test(q)) {
         return addMsg("bot", "¡Hola! Soy el asistente de Bella Jho. Dime qué buscas (ej. \"paleta económica\", \"base matte\", \"Bioaqua\" o \"algo de menos de 20000\") y te muestro las fotos y precios.");
       }
@@ -586,6 +589,11 @@
 
     $("chat-fab").onclick = () => {
       $("chat-modal").classList.add("open");
+      const api = S.getChatApiUrl ? S.getChatApiUrl() : "";
+      const gKey = S.getGeminiKey ? S.getGeminiKey() : "";
+      if ($("chat-sub")) {
+        $("chat-sub").textContent = api ? "🟢 IA conectada (Worker)" : gKey ? "🟢 Gemini IA activa" : "🟡 Modo búsqueda local (sin clave en este navegador)";
+      }
       if (!chatLog.children.length) {
         addMsg("bot", "¡Hola! Pregúntame por cualquier producto, precio, disponibilidad, medios de pago o envíos.");
       }
@@ -627,6 +635,7 @@
           data = await S.callGeminiDirect(gKey, sys, chatHistory.slice(-6), qRaw);
         }
         typing.remove();
+        if (data && data._model && $("chat-sub")) $("chat-sub").textContent = `🟢 Gemini IA (${data._model})`;
         const cards = (data.productIds || []).map(id => products.find(p => p.id === Number(id))).filter(Boolean);
         if (cards.length) { lastChatResults = cards; lastChatOffset = 0; }
         const reply = data.reply || "Aquí tienes lo que encontré:";
@@ -634,8 +643,9 @@
         addMsg("bot", reply, cards);
       } catch (e) {
         typing.remove();
-        toast("Error IA: " + String(e.message || e).slice(0, 60));
-        console.warn("Customer AI error:", e);
+        const errText = String(e.message || e).slice(0, 140);
+        if ($("chat-sub")) $("chat-sub").textContent = "🔴 Error IA — usando respaldo local";
+        addMsg("bot", `⚠️ No pude conectar con Gemini (${errText}). Te respondo con el buscador local:`);
         answerCustomer(qRaw);
       }
     }
