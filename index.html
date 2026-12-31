@@ -382,6 +382,9 @@
 
       if (!entries.length && lastSubmittedOrder) {
         const o = lastSubmittedOrder;
+        const totLabel = o.total > 0
+          ? `${cop(o.total)}${o.hasConsult ? " + por confirmar" : ""}`
+          : "Por confirmar";
         const waLines = [
           `¡Hola ${STORE.name}! 👋 Acabo de solicitar un pedido en la tienda y quiero confirmarlo:`,
           ``,
@@ -393,7 +396,7 @@
           `*Productos:*`,
           ...o.items.map(i => `• ${i.qty}x ${i.name}${i.code ? " (" + i.code + ")" : ""} — ${i.price > 0 ? cop(i.price * i.qty) : "Por confirmar"}`),
           ``,
-          `*Total estimado:* ${cop(o.total)}${o.hasConsult ? " + por confirmar" : ""}`,
+          `*Total estimado:* ${totLabel}`,
           ``,
           `¿Me confirmas disponibilidad y entrega, por favor? ¡Gracias!`
         ];
@@ -412,7 +415,7 @@
             <div style="display:flex;justify-content:space-between;"><b>Medio de pago</b><span>${o.payment}</span></div>
             <div style="border-top:1px dashed var(--line);margin:2px 0;"></div>
             ${o.items.map(i => `<div style="display:flex;justify-content:space-between;gap:8px;"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${i.qty}x ${i.name}</span><b style="flex-shrink:0;">${i.price > 0 ? cop(i.price * i.qty) : "Por confirmar"}</b></div>`).join("")}
-            <div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:6px;font-size:14px;"><b>Total estimado</b><b style="color:var(--brand);">${cop(o.total)}${o.hasConsult ? " + por confirmar" : ""}</b></div>
+            <div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:6px;font-size:14px;"><b>Total estimado</b><b style="color:var(--brand);">${totLabel}</b></div>
           </div>`;
         $("cart-summary").innerHTML = `
           <div style="display:grid;gap:8px;">
@@ -444,9 +447,12 @@
         </div>`;
       }).join("");
 
+      const totSummary = total > 0
+        ? `${cop(total)}${hasConsult ? " + por confirmar" : ""}`
+        : "Por confirmar";
       $("cart-summary").innerHTML = `
         <div style="display:flex;justify-content:space-between;font-size:16px;font-weight:800;margin-bottom:10px;">
-          <span>Total estimado</span><span style="color:var(--brand);">${cop(total)}${hasConsult ? " + por confirmar" : ""}</span>
+          <span>Total estimado</span><span style="color:var(--brand);">${totSummary}</span>
         </div>
         <div style="display:grid;gap:8px;margin-bottom:10px;">
           <input id="ord-name" class="input" placeholder="Tu nombre" />
