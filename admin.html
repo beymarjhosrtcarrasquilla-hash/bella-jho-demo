@@ -997,9 +997,9 @@
       if (statsMode === "1") {
         const hours = [8, 10, 12, 14, 16, 18, 20, 22];
         hours.forEach((h, idx) => {
-          const prevH = idx === 0 ? 0 : hours[idx - 1];
-          const maxH = idx === hours.length - 1 ? 24 : h;
-          buckets.push({ label: `${h}h`, minH: prevH, maxH, val: 0 });
+          const minH = idx === 0 ? 0 : h;
+          const maxH = idx === hours.length - 1 ? 24 : hours[idx + 1];
+          buckets.push({ label: `${h}h`, minH, maxH, val: 0 });
         });
       } else if (statsMode === "week") {
         const dayNames = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
