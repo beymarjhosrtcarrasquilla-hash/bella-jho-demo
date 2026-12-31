@@ -85,6 +85,8 @@ function getPublicActivitySnapshot() {
 }
 
 // Technical support / change request queue (protected with X-Admin-Key)
+const RADAR_WEBHOOK_URL = (process.env.RADAR_WEBHOOK_URL || "").trim();
+const RADAR_WEBHOOK_SECRET = (process.env.RADAR_WEBHOOK_SECRET || "").trim();
 const supportTickets = [];
 function addSupportTicket({ title, details = "", priority = "normal" }) {
   const cleanTitle = String(title || "Solicitud de ajuste").trim().slice(0, 120);
@@ -94,11 +96,37 @@ function addSupportTicket({ title, details = "", priority = "normal" }) {
     status: "Abierto",
     priority: priority === "alta" ? "alta" : "normal",
     title: cleanTitle,
-    details: String(details || "").trim().slice(0, 600)
+    details: String(details || "").trim().slice(0, 600),
+    forwardedToRadar: false
   };
   supportTickets.unshift(ticket);
   if (supportTickets.length > 50) supportTickets.length = 50;
   return ticket;
+}
+async function forwardTicketToRadar(ticket) {
+  if (!RADAR_WEBHOOK_URL) return false;
+  try {
+    const hdr = { "Content-Type": "application/json" };
+    if (RADAR_WEBHOOK_SECRET) hdr["X-Radar-Key"] = RADAR_WEBHOOK_SECRET;
+    const r = await fetch(RADAR_WEBHOOK_URL, {
+      method: "POST",
+      headers: hdr,
+      body: JSON.stringify({ source: "bellajho", event: "support_ticket", ticket })
+    });
+    ticket.forwardedToRadar = r.ok;
+    return r.ok;
+  } catch {
+    ticket.forwardedToRadar = false;
+    return false;
+  }
+}
+function updateSupportTicket(id, status) {
+  const t = supportTickets.find(x => x.id === String(id || "").trim());
+  if (!t) return null;
+  const allowed = new Set(["Abierto", "En revisión", "Resuelto"]);
+  t.status = allowed.has(status) ? status : "En revisión";
+  t.updatedAt = new Date().toISOString();
+  return t;
 }
 
 function corsHeaders(origin) {
@@ -313,7 +341,18 @@ const server = http.createServer(async (req, res) => {
       const { title, details = "", priority = "normal" } = payload;
       if (!title || !String(title).trim()) return sendJson(res, 400, { error: "Missing title" }, origin);
       const ticket = addSupportTicket({ title, details, priority });
-      return sendJson(res, 200, { ok: true, ticket }, origin);
+      const forwarded = await forwardTicketToRadar(ticket);
+      return sendJson(res, 200, { ok: true, ticket, forwardedToRadar: forwarded, radarConfigured: Boolean(RADAR_WEBHOOK_URL) }, origin);
+    }
+
+    if (url.pathname === "/support/ack") {
+      const provided = String(req.headers["x-admin-key"] || "").trim();
+      if (ADMIN_SECRET && provided !== ADMIN_SECRET) {
+        return sendJson(res, 401, { error: "No autorizado" }, origin);
+      }
+      const updated = updateSupportTicket(payload.id, payload.status || "En revisión");
+      if (!updated) return sendJson(res, 404, { error: "Ticket no encontrado" }, origin);
+      return sendJson(res, 200, { ok: true, ticket: updated }, origin);
     }
 
     if (url.pathname === "/chat/admin") {
