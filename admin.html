@@ -545,7 +545,13 @@
       admLog.scrollTop = admLog.scrollHeight;
     }
     function runAdminAI(qRaw) {
-      const q = norm(qRaw);
+      const q = norm(qRaw).replace(/[¿?¡!.,]/g, " ").replace(/\s+/g, " ").trim();
+      if (/quien eres|con quien hablo|eres una ia|eres un bot|como te llamas/.test(q)) {
+        return addAdmMsg("bot", "Soy tu asistente del Portal Admin de Bella Jho. Consulto ventas, alertas de stock, bodega, márgenes y te ayudo a transferir unidades.");
+      }
+      if (/^(hola|buenas|buenos dias|buenas tardes|buenas noches|ey|que mas|como estas|como vas)$/.test(q)) {
+        return addAdmMsg("bot", "¡Hola! Todo en orden por aquí. ¿Quieres revisar el resumen del día, ver qué está bajo en vitrina, consultar un SKU o pasar unidades de bodega?");
+      }
       // Action: transfer X product from bodega to tienda
       const mv = q.match(/(?:pasa|mueve|transfiere)\s+(\d+)\s+(.+?)(?:\s+de\s+bodega|$)/);
       if (mv) {

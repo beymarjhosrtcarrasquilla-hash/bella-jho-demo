@@ -509,14 +509,17 @@
       if (/envio|domicilio|horario|hora|donde|ubicac|direccion|cali/.test(q)) {
         return addMsg("bot", `${STORE.delivery}. Horario: ${STORE.hours}. Escríbenos al ${STORE.whatsappLabel} para coordinar tu entrega.`);
       }
-      if (/quien eres|con quien hablo|eres una ia|eres un bot|como te llamas|quien me atiende|quien me responde/.test(q)) {
+      if (/quien eres|con quien hablo|eres una ia|eres un bot|eres robot|como te llamas|quien me atiende|quien me responde/.test(q)) {
         return addMsg("bot", `¡Hola! Soy el asistente virtual de ${STORE.name}. Puedo ayudarte a buscar productos, ver precios, disponibilidad, medios de pago y coordinar tu pedido por WhatsApp (${STORE.whatsappLabel}).`);
+      }
+      if (/como estas|como vas|como te va|todo bien|que mas|que haces|en que me puedes ayudar|que sabes hacer|ayudame|ayuda/.test(q)) {
+        return addMsg("bot", `¡Todo muy bien, gracias por preguntar! Estoy listo para ayudarte en ${STORE.name}. Dime qué buscas (ej. "paletas económicas", "base matte", "Bioaqua") o pregúntame por pagos y envíos.`);
       }
       if (/^(hola|buenas|buenos dias|buenas tardes|buenas noches|ey|saludos|que tal|hola buenas)$/.test(q)) {
         return addMsg("bot", "¡Hola! Soy el asistente de Bella Jho. Dime qué buscas (ej. \"paleta económica\", \"base matte\", \"Bioaqua\" o \"algo de menos de 20000\") y te muestro las fotos y precios.");
       }
-      if (/gracias|muchas gracias|excelente|perfecto|listo/.test(q) && q.length < 24) {
-        return addMsg("bot", "¡Con gusto! Si necesitas otra recomendación o quieres armar tu pedido, aquí sigo pendiente.");
+      if (/chao|adios|hasta luego|nos vemos|gracias|muchas gracias|excelente|perfecto|listo|dale gracias/.test(q) && q.length < 30) {
+        return addMsg("bot", "¡Con mucho gusto! Cuando quieras volver a mirar productos o hacer tu pedido, aquí estoy.");
       }
 
       // Budget & sort intent
