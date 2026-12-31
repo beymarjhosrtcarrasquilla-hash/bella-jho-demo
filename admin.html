@@ -407,22 +407,26 @@
       if (!p || p.stock <= 0) return;
       posCart[id] = Math.min(p.stock, (posCart[id] || 0) + 1);
       renderPosCart();
+      if (typeof syncDraftFromPosCart === "function") syncDraftFromPosCart();
     };
     window.admPosDec = id => {
       if (!posCart[id]) return;
       if (posCart[id] > 1) posCart[id] -= 1;
       else delete posCart[id];
       renderPosCart();
+      if (typeof syncDraftFromPosCart === "function") syncDraftFromPosCart();
     };
     window.admPosInc = id => {
       const p = products.find(x => x.id === id);
       if (!p || p.stock <= 0) return;
       posCart[id] = Math.min(p.stock, (posCart[id] || 0) + 1);
       renderPosCart();
+      if (typeof syncDraftFromPosCart === "function") syncDraftFromPosCart();
     };
     window.admPosRm = id => {
       delete posCart[id];
       renderPosCart();
+      if (typeof syncDraftFromPosCart === "function") syncDraftFromPosCart();
     };
     function renderPosCart() {
       const entries = Object.entries(posCart).map(([id, q]) => ({ p: products.find(x => x.id === Number(id)), q })).filter(e => e.p);
@@ -444,16 +448,38 @@
       $("pos-charge").textContent = `Cobrar ${cop(tot)}`;
       $("pos-charge").disabled = cnt === 0;
     }
-    $("pos-clear").onclick = () => { posCart = {}; renderPosCart(); };
+    $("pos-pay").onchange = () => {
+      if (typeof syncDraftFromPosCart === "function" && Object.keys(posCart).length) syncDraftFromPosCart();
+    };
+    $("pos-clear").onclick = () => {
+      posCart = {};
+      renderPosCart();
+      if (typeof saveDraft === "function") saveDraft(null, { fromPos: true });
+    };
     $("pos-charge").onclick = () => {
       const entries = Object.entries(posCart).map(([id, q]) => ({ p: products.find(x => x.id === Number(id)), q })).filter(e => e.p);
       if (!entries.length) return;
+      const curDraft = typeof loadDraft === "function" ? loadDraft() : null;
       const total = entries.reduce((a, e) => a + e.p.price * e.q, 0);
       const payment = $("pos-pay").value;
+      const invId = curDraft && curDraft.id ? curDraft.id : null;
       entries.forEach(e => S.updateProduct(e.p.id, { stock: Math.max(0, e.p.stock - e.q) }));
-      S.recordSale({ total, payment, items: entries.map(e => ({ id: e.p.id, name: e.p.name, qty: e.q, price: e.p.price })), source: "POS" });
+      S.recordSale({
+        total,
+        payment,
+        invoiceId: invId || undefined,
+        items: entries.map(e => ({ id: e.p.id, code: e.p.code || "", name: e.p.name, qty: e.q, price: e.p.price })),
+        source: invId ? `POS ${invId}` : "POS"
+      });
       posCart = {};
-      toast(`Venta registrada: ${cop(total)} (${payment})`);
+      if (typeof saveDraft === "function") saveDraft(null, { fromPos: true });
+      if (invId) {
+        document.querySelectorAll(`[data-invoice-btn="${invId}"]`).forEach(btn => {
+          btn.disabled = true;
+          btn.textContent = `✓ ${invId} Confirmada`;
+        });
+      }
+      toast(`Venta registrada${invId ? " (" + invId + ")" : ""}: ${cop(total)} (${payment})`);
       renderAll();
     };
 
@@ -1026,10 +1052,54 @@
         return d && Array.isArray(d.items) ? d : null;
       } catch { return null; }
     }
-    function saveDraft(d) {
+    function syncPosCartFromDraft(d) {
+      const next = {};
+      if (d && Array.isArray(d.items)) {
+        d.items.forEach(it => {
+          const pid = Number(it.productId);
+          const q = Math.max(0, Number(it.qty) || 0);
+          if (pid > 0 && q > 0) next[pid] = q;
+        });
+      }
+      posCart = next;
+      if (d && d.payment && $("pos-pay")) {
+        const match = Array.from($("pos-pay").options).find(o => o.value.toLowerCase() === String(d.payment).toLowerCase());
+        if (match) $("pos-pay").value = match.value;
+      }
+      if (typeof renderPosCart === "function") renderPosCart();
+    }
+    function syncDraftFromPosCart() {
+      const entries = Object.entries(posCart)
+        .map(([id, q]) => ({ p: products.find(x => x.id === Number(id)), q: Math.max(0, Number(q) || 0) }))
+        .filter(e => e.p && e.q > 0);
+      if (!entries.length) {
+        saveDraft(null, { fromPos: true });
+        return null;
+      }
+      const prev = loadDraft();
+      const d = prev || {
+        id: "FAC-" + String(Date.now()).slice(-4) + Math.floor(Math.random() * 9),
+        createdAt: new Date().toISOString(),
+        payment: ($("pos-pay") && $("pos-pay").value) || "Efectivo",
+        customer: "",
+        items: []
+      };
+      if ($("pos-pay") && $("pos-pay").value) d.payment = $("pos-pay").value;
+      d.items = entries.map(({ p, q }) => ({
+        productId: p.id,
+        code: p.code || "",
+        name: p.name,
+        qty: q,
+        price: Number(p.price) || 0
+      }));
+      saveDraft(d, { fromPos: true });
+      return d;
+    }
+    function saveDraft(d, opts = {}) {
       if (!d || !d.items || !d.items.length) localStorage.removeItem(DRAFT_KEY);
       else localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
       renderDraftBar();
+      if (!opts.fromPos) syncPosCartFromDraft(d && d.items && d.items.length ? d : null);
     }
     function ensureDraft() {
       let d = loadDraft();
@@ -1037,7 +1107,7 @@
         d = {
           id: "FAC-" + String(Date.now()).slice(-4) + Math.floor(Math.random() * 9),
           createdAt: new Date().toISOString(),
-          payment: "Efectivo",
+          payment: ($("pos-pay") && $("pos-pay").value) || "Efectivo",
           customer: "",
           items: []
         };
@@ -1130,6 +1200,7 @@
       return savedId;
     }
     renderDraftBar();
+    syncPosCartFromDraft(loadDraft());
     $("adm-draft-save").onclick = () => finalizeDraftInvoice();
     $("adm-draft-cancel").onclick = () => {
       const d = loadDraft();
@@ -1140,7 +1211,7 @@
     $("adm-fab").onclick = () => {
       $("adm-modal").classList.add("open");
       renderDraftBar();
-      if (!admLog.children.length) addAdmMsg("bot", "Hola, soy tu asistente de administración. Pregúntame por ventas, stock en bodega/tienda, márgenes o pídeme armar una factura (cada producto se acumula sin perderse hasta que la confirmes o canceles).");
+      if (!admLog.children.length) addAdmMsg("bot", "Hola, soy tu asistente de administración. Pregúntame por ventas, stock en bodega/tienda, márgenes o pídeme armar o editar la factura actual del POS (cada cambio se sincroniza al instante).");
     };
     $("adm-close").onclick = () => $("adm-modal").classList.remove("open");
     $("adm-modal").onclick = e => { if (e.target === $("adm-modal")) $("adm-modal").classList.remove("open"); };
@@ -1171,7 +1242,7 @@
             return { id: p.id, code: p.code, name: p.name, price: p.price, cost: it.cost || 0, tienda: p.stock, bodega: it.bodega || 0 };
           })
         };
-        const currentDraft = loadDraft();
+        const currentDraft = Object.keys(posCart).length ? syncDraftFromPosCart() : loadDraft();
         let data;
         if (api) {
           let lastErr;
