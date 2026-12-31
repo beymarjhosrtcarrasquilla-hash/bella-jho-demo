@@ -382,19 +382,24 @@
         return;
       }
       $("orders-list").innerHTML = orders.map(o => {
-        const cls = o.status === "Nuevo" ? "b-out" : o.status === "Confirmado" ? "b-low" : "b-ok";
+        const cls = o.status === "Nuevo" || o.status === "Armándose" ? "b-out" : o.status === "Confirmado" ? "b-low" : "b-ok";
+        const paid = o.paymentStatus === "Pagado";
         return `<div class="card" style="box-shadow:none;background:var(--surface-2);">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <div><b class="mono">#${o.id}</b> · <b>${o.customer}</b></div>
-            <span class="badge ${cls}">${o.status}</span>
+            <div style="display:flex;gap:5px;align-items:center;">
+              <span class="badge ${paid?"b-ok":"b-low"}">${paid?"Pagado":"Por pagar"}</span>
+              <span class="badge ${cls}">${o.status}</span>
+            </div>
           </div>
           <div style="font-size:12px;color:var(--muted);margin:4px 0;">${o.payment} · ${new Date(o.createdAt).toLocaleString("es-CO",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"short"})}</div>
           <div style="font-size:12.5px;margin:6px 0;">${(o.items||[]).map(i=>`${i.qty}x ${i.name}`).join(", ")}</div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <b style="color:var(--brand);">${cop(o.total)}</b>
-            <div style="display:flex;gap:6px;">
-              ${o.status==="Nuevo"?`<button type="button" class="btn primary sm" onclick="admOrd('${o.id}','Confirmado')">Confirmar</button>`:""}
-              ${o.status!=="Entregado"?`<button type="button" class="btn teal sm" onclick="admOrd('${o.id}','Entregado')">Marcar Entregado</button>`:""}
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn sm" onclick="admPay('${o.id}','${paid?"Por pagar":"Pagado"}')">${paid?"Marcar por pagar":"Marcar pagado"}</button>
+              ${o.status==="Nuevo"||o.status==="Armándose"?`<button type="button" class="btn primary sm" onclick="admOrd('${o.id}','Confirmado')">Confirmar</button>`:""}
+              ${o.status!=="Entregado"?`<button type="button" class="btn teal sm" onclick="admOrd('${o.id}','Entregado')">Entregado</button>`:""}
             </div>
           </div>
         </div>`;
@@ -403,6 +408,11 @@
     window.admOrd = (id, st) => {
       S.updateOrderStatus(id, st);
       toast(`Pedido #${id} → ${st}`);
+      renderAll();
+    };
+    window.admPay = (id, ps) => {
+      if (S.updateOrderPayment) S.updateOrderPayment(id, ps);
+      toast(`Pago #${id} → ${ps}`);
       renderAll();
     };
 
@@ -660,7 +670,10 @@
       try {
         const snapshot = {
           ventasHoy: todaySalesTotal(),
-          pedidosPendientes: orders.filter(o => o.status === "Nuevo").length,
+          pedidosPendientes: orders.filter(o => o.status === "Nuevo" || o.status === "Armándose").length,
+          pedidosPorPagar: orders.filter(o => o.paymentStatus !== "Pagado" && o.status !== "Cancelado").length,
+          pedidosPagados: orders.filter(o => o.paymentStatus === "Pagado").length,
+          pedidosDetalle: orders.slice(0, 15).map(o => ({ id: o.id, customer: o.customer, total: o.total, status: o.status, paymentStatus: o.paymentStatus || "Por pagar", payment: o.payment })),
           totalSkus: products.length,
           agotados: products.filter(p => p.stock <= 0).slice(0, 15).map(p => ({ id: p.id, name: p.name, bodega: (internal[String(p.id)] || {}).bodega || 0 })),
           bajoStock: products.filter(p => p.stock > 0 && p.stock <= (p.min || 2)).slice(0, 15).map(p => ({ id: p.id, name: p.name, tienda: p.stock, bodega: (internal[String(p.id)] || {}).bodega || 0 })),

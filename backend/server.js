@@ -129,6 +129,61 @@ function updateSupportTicket(id, status) {
   return t;
 }
 
+// Orders queue synced from storefront & admin (public create, admin read/update)
+const ordersStore = [];
+const ALLOWED_ORDER_STATUS = new Set(["Nuevo", "Armándose", "Confirmado", "Entregado", "Cancelado"]);
+const ALLOWED_PAY_STATUS = new Set(["Por pagar", "Pagado", "Contraentrega"]);
+function upsertOrder(input) {
+  const id = String(input.id || ("BJ-" + String(Date.now()).slice(-4) + Math.floor(Math.random() * 9))).trim().slice(0, 32);
+  const existing = ordersStore.find(o => o.id === id);
+  const items = Array.isArray(input.items)
+    ? input.items.slice(0, 30).map(i => ({
+        id: Number(i.id) || 0,
+        name: String(i.name || "Producto").slice(0, 100),
+        qty: Math.max(1, Number(i.qty) || 1),
+        price: Math.max(0, Number(i.price) || 0)
+      }))
+    : [];
+  const doc = existing || {
+    id,
+    createdAt: input.createdAt || new Date().toISOString(),
+    channel: String(input.channel || "Tienda Web").slice(0, 40),
+    customer: String(input.customer || "Cliente Web").slice(0, 80),
+    phone: String(input.phone || "").slice(0, 30),
+    payment: String(input.payment || "Por confirmar").slice(0, 40),
+    note: String(input.note || "").slice(0, 300),
+    items,
+    total: Math.max(0, Number(input.total) || items.reduce((s, i) => s + i.qty * i.price, 0)),
+    status: ALLOWED_ORDER_STATUS.has(input.status) ? input.status : "Armándose",
+    paymentStatus: ALLOWED_PAY_STATUS.has(input.paymentStatus) ? input.paymentStatus : "Por pagar"
+  };
+  if (!existing) {
+    ordersStore.unshift(doc);
+    if (ordersStore.length > 200) ordersStore.length = 200;
+  }
+  return doc;
+}
+function updateOrder(id, patch) {
+  const o = ordersStore.find(x => x.id === String(id || "").trim());
+  if (!o) return null;
+  if (patch.status && ALLOWED_ORDER_STATUS.has(patch.status)) o.status = patch.status;
+  if (patch.paymentStatus && ALLOWED_PAY_STATUS.has(patch.paymentStatus)) o.paymentStatus = patch.paymentStatus;
+  o.updatedAt = new Date().toISOString();
+  return o;
+}
+function getOrdersSummary(list = ordersStore) {
+  return {
+    total: list.length,
+    armandose: list.filter(o => o.status === "Nuevo" || o.status === "Armándose").length,
+    confirmados: list.filter(o => o.status === "Confirmado").length,
+    entregados: list.filter(o => o.status === "Entregado").length,
+    cancelados: list.filter(o => o.status === "Cancelado").length,
+    pagados: list.filter(o => o.paymentStatus === "Pagado").length,
+    porPagar: list.filter(o => o.paymentStatus !== "Pagado" && o.status !== "Cancelado").length,
+    valorPorCobrar: list.filter(o => o.paymentStatus !== "Pagado" && o.status !== "Cancelado").reduce((s, o) => s + (Number(o.total) || 0), 0)
+  };
+}
+
 function corsHeaders(origin) {
   const allow = origin && ALLOWED_ORIGINS.has(origin) ? origin : "https://beymarjhosrtcarrasquilla-hash.github.io";
   return {
@@ -276,6 +331,20 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { tickets: supportTickets }, origin);
   }
 
+  if (req.method === "GET" && url.pathname === "/orders") {
+    const provided = String(req.headers["x-admin-key"] || "").trim();
+    if (ADMIN_SECRET && provided !== ADMIN_SECRET) {
+      return sendJson(res, 401, { error: "No autorizado" }, origin);
+    }
+    const statusFilter = (url.searchParams.get("status") || "").trim().toLowerCase();
+    const paidFilter = (url.searchParams.get("paid") || "").trim().toLowerCase();
+    let list = ordersStore;
+    if (statusFilter) list = list.filter(o => o.status.toLowerCase() === statusFilter);
+    if (paidFilter === "true") list = list.filter(o => o.paymentStatus === "Pagado");
+    if (paidFilter === "false") list = list.filter(o => o.paymentStatus !== "Pagado");
+    return sendJson(res, 200, { summary: getOrdersSummary(ordersStore), orders: list }, origin);
+  }
+
   if (req.method !== "POST") {
     return sendJson(res, 405, { error: "Method not allowed" }, origin);
   }
@@ -355,6 +424,21 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, ticket: updated }, origin);
     }
 
+    if (url.pathname === "/orders") {
+      const doc = upsertOrder(payload);
+      return sendJson(res, 200, { ok: true, order: doc }, origin);
+    }
+
+    if (url.pathname === "/orders/update") {
+      const provided = String(req.headers["x-admin-key"] || "").trim();
+      if (ADMIN_SECRET && provided !== ADMIN_SECRET) {
+        return sendJson(res, 401, { error: "No autorizado" }, origin);
+      }
+      const updated = updateOrder(payload.id, payload);
+      if (!updated) return sendJson(res, 404, { error: "Pedido no encontrado" }, origin);
+      return sendJson(res, 200, { ok: true, order: updated }, origin);
+    }
+
     if (url.pathname === "/chat/admin") {
       const provided = String(req.headers["x-admin-key"] || "").trim();
       if (ADMIN_SECRET && provided !== ADMIN_SECRET) {
@@ -363,12 +447,14 @@ const server = http.createServer(async (req, res) => {
       const { message, history = [], snapshot = {}, voiceMode = false } = payload;
       if (!message) return sendJson(res, 400, { error: "Empty message" }, origin);
       const chatActivity = getPublicActivitySnapshot();
+      const pedidosBackend = { summary: getOrdersSummary(ordersStore), recientes: ordersStore.slice(0, 15) };
 
       const sys = [
         `Eres el asistente privado de administración de Bellajho Distribuidores en Colombia.`,
         voiceMode
           ? `MODO LLAMADA DE VOZ (MUY IMPORTANTE): el dueño te habla con las manos ocupadas. Responde en máximo 1 o 2 frases cortas, directas y habladas en español colombiano. SOLO el dato exacto, sin listas ni emojis ni relleno.`
-          : `Habla natural, directo y preciso en español colombiano con cifras reales del SNAPSHOT y de ACTIVIDAD_CHAT_HOY.`,
+          : `Habla natural, directo y preciso en español colombiano con cifras reales del SNAPSHOT, PEDIDOS_BACKEND y ACTIVIDAD_CHAT_HOY.`,
+        `Si preguntan por pedidos pagados, por pagar, armándose, confirmados o entregados, responde con cifras reales de PEDIDOS_BACKEND y SNAPSHOT.`,
         `Si preguntan si has hablado con clientes hoy, cuánta gente escribió, qué temas preguntan, cómo va el flujo de la tienda hoy o qué productos conviene agregar, responde usando ACTIVIDAD_CHAT_HOY con total honestidad.`,
         voiceMode
           ? `Solo menciona productosPedidosNoDisponibles si preguntó qué falta, qué agregar o por el flujo de clientes.`
@@ -377,9 +463,10 @@ const server = http.createServer(async (req, res) => {
         `1. Transferir bodega -> tienda: {"type":"transfer","productId":ID,"qty":N,"label":"Confirmar pasar N u. a vitrina"}`,
         `2. Registrar una venta/factura (cuando diga "vendí...", "acabo de vender...", "anota venta de..."): {"type":"sale","items":[{"productId":ID,"qty":N}],"payment":"Efectivo|Nequi|Daviplata","label":"Confirmar y guardar venta"} (usa IDs reales del SNAPSHOT; si no menciona medio de pago usa "Efectivo").`,
         `3. Enviar ticket a soporte técnico (cuando pida cambios del sistema, errores, mejoras o diga "dile a soporte / al técnico..."): {"type":"support","title":"Título corto","details":"Descripción clara","priority":"normal|alta","label":"Enviar ticket a soporte"}`,
-        `TABLA DESPLEGABLE OPCIONAL ("table"): cuando la respuesta incluya 2 o más productos, alertas de bajo stock, márgenes o un listado, devuelve {"title":"Resumen (N)","columns":["Producto","Dato"],"rows":[["Nombre","Valor"]]} para mostrarla colapsada en el chat (así "reply" se mantiene corto y limpio). Si no aplica, null.`,
+        `TABLA DESPLEGABLE OPCIONAL ("table"): cuando la respuesta incluya 2 o más productos, pedidos, alertas de bajo stock, márgenes o un listado, devuelve {"title":"Resumen (N)","columns":["Col1","Col2"],"rows":[["Val1","Val2"]]} para mostrarla colapsada en el chat (así "reply" se mantiene corto y limpio). Si no aplica, null.`,
         `Responde SIEMPRE JSON válido SIN texto extra ni markdown: {"reply":"respuesta clara","action":null,"table":null}`,
         `ACTIVIDAD_CHAT_HOY: ${JSON.stringify(chatActivity)}`,
+        `PEDIDOS_BACKEND: ${JSON.stringify(pedidosBackend).slice(0, 6000)}`,
         `SNAPSHOT: ${JSON.stringify(snapshot).slice(0, 14000)}`
       ].join("\n");
 

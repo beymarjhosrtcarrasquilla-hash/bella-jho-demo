@@ -148,6 +148,7 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
       customer: order.customer || "Cliente Web",
       phone: order.phone || "",
       payment: order.payment || "Por confirmar",
+      paymentStatus: order.paymentStatus || "Por pagar",
       note: order.note || "",
       items: order.items || [],
       total: Number(order.total) || 0
@@ -158,7 +159,27 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
     if (fbState.db && fbState.ready) {
       try { fbState.db.collection("orders").doc(code).set(doc); } catch (e) {}
     }
+    const api = getChatApiUrl();
+    if (api && typeof fetch === "function") {
+      fetch(api + "/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(doc)
+      }).catch(() => {});
+    }
     return doc;
+  }
+
+  function mirrorOrderUpdate(orderId, patch) {
+    const api = getChatApiUrl();
+    if (!api || typeof fetch !== "function") return;
+    const key = localStorage.getItem("bj_v2_admin_secret") || sessionStorage.getItem("bj_v2_session_pin") || "";
+    if (!key) return;
+    fetch(api + "/orders/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Admin-Key": key },
+      body: JSON.stringify({ id: orderId, ...patch })
+    }).catch(() => {});
   }
 
   function updateOrderStatus(orderId, status) {
@@ -178,6 +199,7 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
       });
       // Register as sale when delivered
       if (status === "Entregado") {
+        o.paymentStatus = "Pagado";
         recordSale({ total: o.total, payment: o.payment === "Por confirmar" ? "Nequi" : o.payment, items: o.items, source: "Web " + o.id });
       }
       writeJSON(KEYS.orders, orders);
@@ -186,6 +208,22 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
     if (fbState.db && fbState.ready) {
       try { fbState.db.collection("orders").doc(orderId).set(o, { merge: true }); } catch (e) {}
     }
+    mirrorOrderUpdate(orderId, { status: o.status, paymentStatus: o.paymentStatus });
+    return o;
+  }
+
+  function updateOrderPayment(orderId, paymentStatus) {
+    const orders = getOrders();
+    const o = orders.find(x => x.id === orderId);
+    if (!o) return null;
+    o.paymentStatus = paymentStatus;
+    o.updatedAt = new Date().toISOString();
+    writeJSON(KEYS.orders, orders);
+    broadcast("orders", orders);
+    if (fbState.db && fbState.ready) {
+      try { fbState.db.collection("orders").doc(orderId).set(o, { merge: true }); } catch (e) {}
+    }
+    mirrorOrderUpdate(orderId, { paymentStatus });
     return o;
   }
 
@@ -398,7 +436,7 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
     onChange: fn => { listeners.add(fn); return () => listeners.delete(fn); },
     getProducts, saveProducts, updateProduct,
     getInternal, saveInternal, transferBodegaToTienda,
-    getOrders, createOrder, updateOrderStatus,
+    getOrders, createOrder, updateOrderStatus, updateOrderPayment,
     getSales, recordSale,
     getTheme, applyTheme
   };
