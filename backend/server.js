@@ -84,6 +84,23 @@ function getPublicActivitySnapshot() {
   };
 }
 
+// Technical support / change request queue (protected with X-Admin-Key)
+const supportTickets = [];
+function addSupportTicket({ title, details = "", priority = "normal" }) {
+  const cleanTitle = String(title || "Solicitud de ajuste").trim().slice(0, 120);
+  const ticket = {
+    id: "SUP-" + String(Date.now()).slice(-5),
+    createdAt: new Date().toISOString(),
+    status: "Abierto",
+    priority: priority === "alta" ? "alta" : "normal",
+    title: cleanTitle,
+    details: String(details || "").trim().slice(0, 600)
+  };
+  supportTickets.unshift(ticket);
+  if (supportTickets.length > 50) supportTickets.length = 50;
+  return ticket;
+}
+
 function corsHeaders(origin) {
   const allow = origin && ALLOWED_ORIGINS.has(origin) ? origin : "https://beymarjhosrtcarrasquilla-hash.github.io";
   return {
@@ -223,6 +240,14 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, getPublicActivitySnapshot(), origin);
   }
 
+  if (req.method === "GET" && url.pathname === "/support") {
+    const provided = String(req.headers["x-admin-key"] || "").trim();
+    if (ADMIN_SECRET && provided !== ADMIN_SECRET) {
+      return sendJson(res, 401, { error: "No autorizado" }, origin);
+    }
+    return sendJson(res, 200, { tickets: supportTickets }, origin);
+  }
+
   if (req.method !== "POST") {
     return sendJson(res, 405, { error: "Method not allowed" }, origin);
   }
@@ -280,6 +305,17 @@ const server = http.createServer(async (req, res) => {
       }, origin);
     }
 
+    if (url.pathname === "/support") {
+      const provided = String(req.headers["x-admin-key"] || "").trim();
+      if (ADMIN_SECRET && provided !== ADMIN_SECRET) {
+        return sendJson(res, 401, { error: "No autorizado" }, origin);
+      }
+      const { title, details = "", priority = "normal" } = payload;
+      if (!title || !String(title).trim()) return sendJson(res, 400, { error: "Missing title" }, origin);
+      const ticket = addSupportTicket({ title, details, priority });
+      return sendJson(res, 200, { ok: true, ticket }, origin);
+    }
+
     if (url.pathname === "/chat/admin") {
       const provided = String(req.headers["x-admin-key"] || "").trim();
       if (ADMIN_SECRET && provided !== ADMIN_SECRET) {
@@ -292,23 +328,66 @@ const server = http.createServer(async (req, res) => {
       const sys = [
         `Eres el asistente privado de administración de Bellajho Distribuidores en Colombia.`,
         voiceMode
-          ? `MODO LLAMADA DE VOZ (MUY IMPORTANTE): el dueño te está hablando con las manos ocupadas. Responde en máximo 1 o 2 frases cortas, directas y habladas en español colombiano. SOLO di el dato exacto que preguntó, sin listas, sin viñetas, sin emojis, sin markdown y sin agregar consejos ni información extra que no pidió.`
+          ? `MODO LLAMADA DE VOZ (MUY IMPORTANTE): el dueño te habla con las manos ocupadas. Responde en máximo 1 o 2 frases cortas, directas y habladas en español colombiano. SOLO el dato exacto, sin listas ni emojis ni relleno.`
           : `Habla natural, directo y preciso en español colombiano con cifras reales del SNAPSHOT y de ACTIVIDAD_CHAT_HOY.`,
         `Si preguntan si has hablado con clientes hoy, cuánta gente escribió, qué temas preguntan, cómo va el flujo de la tienda hoy o qué productos conviene agregar, responde usando ACTIVIDAD_CHAT_HOY con total honestidad.`,
         voiceMode
-          ? `Solo menciona productosPedidosNoDisponibles si el dueño preguntó qué falta, qué agregar o por el flujo de clientes.`
-          : `Si productosPedidosNoDisponibles tiene productos (especialmente si piden uno varias veces), sugiérele al dueño considerar agregarlos al catálogo y menciona cuántas veces lo pidieron hoy.`,
-        `Si te preguntan quién eres o cómo estás, responde natural y breve.`,
-        `Si piden pasar unidades de bodega a tienda (ej. "pasa 5 Karité Rose"), devuelve action: {"type":"transfer","productId":ID,"qty":N,"label":"Confirmar pasar N u. a vitrina"}.`,
-        `Responde SIEMPRE JSON válido SIN texto extra ni markdown: {"reply":"respuesta clara","action":null}`,
+          ? `Solo menciona productosPedidosNoDisponibles si preguntó qué falta, qué agregar o por el flujo de clientes.`
+          : `Si productosPedidosNoDisponibles tiene productos (especialmente repetidos), sugiérele considerar agregarlos al catálogo y menciona cuántas veces los pidieron.`,
+        `ACCIONES DISPONIBLES (devuelve SOLO una en "action", o null si no aplica):`,
+        `1. Transferir bodega -> tienda: {"type":"transfer","productId":ID,"qty":N,"label":"Confirmar pasar N u. a vitrina"}`,
+        `2. Registrar una venta/factura (cuando diga "vendí...", "acabo de vender...", "anota venta de..."): {"type":"sale","items":[{"productId":ID,"qty":N}],"payment":"Efectivo|Nequi|Daviplata","label":"Confirmar y guardar venta"} (usa IDs reales del SNAPSHOT; si no menciona medio de pago usa "Efectivo").`,
+        `3. Enviar ticket a soporte técnico (cuando pida cambios del sistema, errores, mejoras o diga "dile a soporte / al técnico..."): {"type":"support","title":"Título corto","details":"Descripción clara","priority":"normal|alta","label":"Enviar ticket a soporte"}`,
+        `TABLA DESPLEGABLE OPCIONAL ("table"): cuando la respuesta incluya 2 o más productos, alertas de bajo stock, márgenes o un listado, devuelve {"title":"Resumen (N)","columns":["Producto","Dato"],"rows":[["Nombre","Valor"]]} para mostrarla colapsada en el chat (así "reply" se mantiene corto y limpio). Si no aplica, null.`,
+        `Responde SIEMPRE JSON válido SIN texto extra ni markdown: {"reply":"respuesta clara","action":null,"table":null}`,
         `ACTIVIDAD_CHAT_HOY: ${JSON.stringify(chatActivity)}`,
         `SNAPSHOT: ${JSON.stringify(snapshot).slice(0, 14000)}`
       ].join("\n");
 
       const out = await callGemini(sys, history, message);
+      let action = null;
+      if (out && out.action && typeof out.action === "object") {
+        if (out.action.type === "transfer" && out.action.productId) {
+          action = {
+            type: "transfer",
+            productId: Number(out.action.productId),
+            qty: Math.max(1, Number(out.action.qty) || 1),
+            label: String(out.action.label || "Confirmar transferencia")
+          };
+        } else if (out.action.type === "sale" && Array.isArray(out.action.items) && out.action.items.length) {
+          const cleanItems = out.action.items
+            .map(i => ({ productId: Number(i.productId), qty: Math.max(1, Number(i.qty) || 1) }))
+            .filter(i => !Number.isNaN(i.productId) && i.productId > 0);
+          if (cleanItems.length) {
+            action = {
+              type: "sale",
+              items: cleanItems.slice(0, 12),
+              payment: String(out.action.payment || "Efectivo"),
+              label: String(out.action.label || "Confirmar y guardar venta")
+            };
+          }
+        } else if (out.action.type === "support" && out.action.title) {
+          action = {
+            type: "support",
+            title: String(out.action.title).slice(0, 120),
+            details: String(out.action.details || "").slice(0, 600),
+            priority: out.action.priority === "alta" ? "alta" : "normal",
+            label: String(out.action.label || "Enviar ticket a soporte")
+          };
+        }
+      }
+      let table = null;
+      if (out && out.table && Array.isArray(out.table.columns) && Array.isArray(out.table.rows) && out.table.rows.length) {
+        table = {
+          title: String(out.table.title || `Detalle (${out.table.rows.length})`).slice(0, 80),
+          columns: out.table.columns.slice(0, 5).map(c => String(c).slice(0, 32)),
+          rows: out.table.rows.slice(0, 25).map(r => Array.isArray(r) ? r.slice(0, 5).map(v => String(v).slice(0, 60)) : [String(r).slice(0, 60)])
+        };
+      }
       return sendJson(res, 200, {
         reply: String(out.reply || "Sin respuesta."),
-        action: out.action && out.action.type === "transfer" ? out.action : null,
+        action,
+        table,
         _model: out._model
       }, origin);
     }

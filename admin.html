@@ -6,7 +6,7 @@
   <title>Bellajho — Portal Administrador</title>
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/png" href="assets/favicon.png" />
-  <link rel="stylesheet" href="assets/shared.css?v=2" />
+  <link rel="stylesheet" href="assets/shared.css?v=3" />
 </head>
 <body>
   <!-- LOGIN GATE -->
@@ -534,18 +534,57 @@
 
     // Asistente Admin (Voz + Texto es-CO)
     const admLog = $("adm-log");
-    function addAdmMsg(role, text, actionBtn) {
+    function addAdmMsg(role, text, actionBtn, tableObj, previewEl) {
       const m = document.createElement("div");
       m.className = "msg " + role;
       m.textContent = text;
       admLog.appendChild(m);
+      if (tableObj && Array.isArray(tableObj.rows) && tableObj.rows.length) {
+        const det = document.createElement("details");
+        det.className = "chat-acc";
+        const sum = document.createElement("summary");
+        sum.textContent = `📋 ${tableObj.title || `Detalle (${tableObj.rows.length})`}`;
+        det.appendChild(sum);
+        const body = document.createElement("div");
+        body.className = "acc-body";
+        const tbl = document.createElement("table");
+        if (Array.isArray(tableObj.columns) && tableObj.columns.length) {
+          const thead = document.createElement("thead");
+          const tr = document.createElement("tr");
+          tableObj.columns.forEach(col => { const th = document.createElement("th"); th.textContent = col; tr.appendChild(th); });
+          thead.appendChild(tr);
+          tbl.appendChild(thead);
+        }
+        const tbody = document.createElement("tbody");
+        tableObj.rows.forEach(r => {
+          const tr = document.createElement("tr");
+          (Array.isArray(r) ? r : [r]).forEach(cell => { const td = document.createElement("td"); td.textContent = String(cell); tr.appendChild(td); });
+          tbody.appendChild(tr);
+        });
+        tbl.appendChild(tbody);
+        body.appendChild(tbl);
+        det.appendChild(body);
+        admLog.appendChild(det);
+      }
+      if (previewEl) admLog.appendChild(previewEl);
       if (actionBtn) {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "btn teal sm";
         b.style.alignSelf = "flex-start";
         b.textContent = actionBtn.label;
-        b.onclick = () => { actionBtn.run(); b.disabled = true; b.textContent = "✓ Ejecutado"; };
+        b.onclick = async () => {
+          b.disabled = true;
+          b.textContent = "Guardando...";
+          try {
+            await actionBtn.run();
+            b.textContent = "✓ Confirmado";
+          } catch (err) {
+            b.disabled = false;
+            b.textContent = actionBtn.label;
+            toast("No se pudo completar la acción");
+          }
+        };
         admLog.appendChild(b);
       }
       admLog.scrollTop = admLog.scrollHeight;
@@ -666,12 +705,75 @@
         }
         typing.remove();
         admHistory.push({ role: "bot", text: data.reply || "" });
-        const act = data.action && data.action.type === "transfer" ? {
-          label: data.action.label || `Confirmar pasar ${data.action.qty || 5} u. → Tienda`,
-          run: () => { admMove(Number(data.action.productId), Number(data.action.qty) || 5); addAdmMsg("bot", "Transferencia ejecutada."); }
-        } : undefined;
+        const adminKey = localStorage.getItem("bj_v2_admin_secret") || sessionStorage.getItem("bj_v2_session_pin") || (sessionStorage.getItem(AUTH_KEY) === "1" ? DEMO_PIN : "");
+        let act;
+        let previewEl = null;
+        if (data.action && data.action.type === "transfer") {
+          act = {
+            label: data.action.label || `Confirmar pasar ${data.action.qty || 5} u. → Tienda`,
+            run: () => { admMove(Number(data.action.productId), Number(data.action.qty) || 5); addAdmMsg("bot", "Transferencia ejecutada."); }
+          };
+        } else if (data.action && data.action.type === "sale" && Array.isArray(data.action.items)) {
+          const resolved = data.action.items.map(it => {
+            const p = products.find(x => x.id === Number(it.productId));
+            return p ? { p, qty: Math.max(1, Number(it.qty) || 1) } : null;
+          }).filter(Boolean);
+          if (resolved.length) {
+            const payment = data.action.payment || "Efectivo";
+            const total = resolved.reduce((sum, x) => sum + (Number(x.p.price) || 0) * x.qty, 0);
+            previewEl = document.createElement("div");
+            previewEl.className = "chat-card-box";
+            previewEl.innerHTML =
+              `<div class="cc-hd"><span>🧾 Borrador de venta</span><span>${payment}</span></div>` +
+              resolved.map(x => `<div class="cc-row"><span>${x.qty}× ${x.p.name}</span><span>${cop((Number(x.p.price)||0)*x.qty)}</span></div>`).join("") +
+              `<div class="cc-tot"><span>Total</span><span>${cop(total)}</span></div>`;
+            act = {
+              label: data.action.label || "✅ Confirmar y guardar venta",
+              run: () => {
+                const items = resolved.map(x => ({ id: x.p.id, name: x.p.name, qty: x.qty, price: Number(x.p.price) || 0 }));
+                const sale = S.recordSale({ total, payment, items, source: "Chat Admin" });
+                resolved.forEach(x => {
+                  const cur = products.find(pp => pp.id === x.p.id);
+                  if (cur) S.updateProduct(x.p.id, { stock: Math.max(0, (cur.stock || 0) - x.qty) });
+                });
+                products = S.getProducts();
+                sales = S.getSales();
+                renderAll();
+                addAdmMsg("bot", `Venta ${sale.id} guardada por ${cop(total)} (${payment}). Stock descontado en vitrina.`);
+              }
+            };
+          }
+        } else if (data.action && data.action.type === "support" && data.action.title) {
+          const tData = data.action;
+          previewEl = document.createElement("div");
+          previewEl.className = "chat-card-box";
+          previewEl.innerHTML =
+            `<div class="cc-hd"><span>🛠️ Ticket de soporte</span><span>${tData.priority === "alta" ? "ALTA" : "Normal"}</span></div>` +
+            `<div style="font-weight:700;font-size:12px;">${tData.title}</div>` +
+            (tData.details ? `<div class="cc-row"><span>${tData.details}</span></div>` : "");
+          act = {
+            label: tData.label || "📤 Enviar ticket a soporte",
+            run: async () => {
+              let savedId = "LOCAL-" + String(Date.now()).slice(-4);
+              if (api) {
+                const r = await fetch(api + "/support", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", "X-Admin-Key": adminKey },
+                  body: JSON.stringify({ title: tData.title, details: tData.details || "", priority: tData.priority || "normal" })
+                });
+                if (!r.ok) throw new Error("HTTP " + r.status);
+                const jr = await r.json();
+                if (jr && jr.ticket && jr.ticket.id) savedId = jr.ticket.id;
+              }
+              const list = JSON.parse(localStorage.getItem("bj_v2_support_tickets") || "[]");
+              list.unshift({ id: savedId, createdAt: new Date().toISOString(), title: tData.title, details: tData.details || "", priority: tData.priority || "normal" });
+              localStorage.setItem("bj_v2_support_tickets", JSON.stringify(list.slice(0, 50)));
+              addAdmMsg("bot", `Listo, ticket ${savedId} enviado a la cola de soporte técnico.`);
+            }
+          };
+        }
         const replyText = data.reply || "Sin respuesta.";
-        addAdmMsg("bot", replyText, act);
+        addAdmMsg("bot", replyText, act, data.table || null, previewEl);
         return replyText;
       } catch (e) {
         typing.remove();
