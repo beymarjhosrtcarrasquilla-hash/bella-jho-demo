@@ -6,6 +6,8 @@ const TG_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || "").trim();
 const TG_CHAT = (process.env.TELEGRAM_CHAT_ID || "").trim();
 const BELLAJHO_API_URL = (process.env.BELLAJHO_API_URL || "https://bella-jho-chat-36418472404.us-east1.run.app").trim().replace(/\/+$/, "");
 const BELLAJHO_ADMIN_KEY = (process.env.BELLAJHO_ADMIN_KEY || "1234").trim();
+const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || "").trim();
+const GEMINI_MODELS = ["gemini-flash-lite-latest", "gemini-flash-latest"];
 
 const events = [];
 
@@ -120,6 +122,50 @@ async function ackTicketInBellajho(ticketId, status) {
   }
 }
 
+function buildPostAnalysisKeyboard(ticketId) {
+  return {
+    inline_keyboard: [
+      [
+        { text: "✅ Aprobar mejora", callback_data: `approve:${ticketId}` },
+        { text: "❌ Descartar", callback_data: `dismiss:${ticketId}` }
+      ]
+    ]
+  };
+}
+
+async function analyzeTicketWithGemini(ticket) {
+  if (!GEMINI_API_KEY || !ticket) return null;
+  const prompt = [
+    `Eres el asistente técnico de Bellajho Distribuidores (index.html tienda pública, admin.html portal admin, firebase-sync.js sincronización, assets/shared.css estilos, backend/server.js Cloud Run IA).`,
+    `Analiza brevemente este ticket de soporte en español claro (máximo 4 líneas cortas, sin markdown):`,
+    `- Qué módulo/archivo probable toca`,
+    `- Dificultad (Baja / Media / Alta)`,
+    `- Riesgo (Bajo / Medio / Alto)`,
+    `- Recomendación directa (aprobar, pedir más detalle o descartar)`,
+    `Ticket ID: ${ticket.id}`,
+    `Título: ${ticket.title || ""}`,
+    `Detalle: ${ticket.details || ""}`
+  ].join("\n");
+
+  for (const model of GEMINI_MODELS) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.3, maxOutputTokens: 260 }
+        })
+      });
+      if (!r.ok) continue;
+      const d = await r.json();
+      const txt = d?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      if (txt.trim()) return txt.trim().slice(0, 700);
+    } catch {}
+  }
+  return null;
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
 
@@ -206,6 +252,20 @@ const server = http.createServer(async (req, res) => {
 
     await tgCall("answerCallbackQuery", { callback_query_id: cq.id, text: chosen.toast });
     const oldText = String(cq.message?.text || `Ticket ${ticketId}`).replace(/\n\n¿Qué quieres hacer con esta solicitud\?$/, "");
+
+    if (action === "analyze") {
+      const ticketObj = (ev && ev.ticket) || { id: ticketId, title: oldText.slice(0, 120), details: "" };
+      const diag = await analyzeTicketWithGemini(ticketObj);
+      const editPayload = {
+        chat_id: fromChatId,
+        message_id: cq.message.message_id,
+        text: `${oldText}\n\nDecisión: ${chosen.label}${synced ? " (sincronizado con Bellajho)" : ""}${diag ? `\n\n🧠 Mini-diagnóstico:\n${diag}` : ""}`,
+        reply_markup: buildPostAnalysisKeyboard(ticketId)
+      };
+      await tgCall("editMessageText", editPayload);
+      return sendJson(res, 200, { ok: true, ticketId, status: chosen.status, synced, analyzed: Boolean(diag) });
+    }
+
     await tgCall("editMessageText", {
       chat_id: fromChatId,
       message_id: cq.message.message_id,
