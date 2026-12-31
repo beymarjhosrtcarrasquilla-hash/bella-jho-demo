@@ -159,7 +159,7 @@ const server = http.createServer(async (req, res) => {
         : [];
 
       const sys = [
-        `Eres el asistente virtual de ventas de "${store.name || "Bella Jho Distribuidores"}" en Colombia.`,
+        `Eres el asistente virtual de ventas de "${store.name || "Bellajho Distribuidores"}" en Colombia.`,
         `Habla natural, amable, cercano y breve en español colombiano.`,
         `Si te preguntan "¿con quién hablo?", "¿quién eres?", "¿cómo estás?" o cualquier charla casual, responde de forma natural y amable sin decir que no encontraste productos.`,
         `Medios de pago: ${(store.payments || ["Efectivo", "Nequi", "Daviplata"]).join(", ")}.`,
@@ -196,7 +196,7 @@ const server = http.createServer(async (req, res) => {
       if (!message) return sendJson(res, 400, { error: "Empty message" }, origin);
 
       const sys = [
-        `Eres el asistente privado de administración de Bella Jho Distribuidores en Colombia.`,
+        `Eres el asistente privado de administración de Bellajho Distribuidores en Colombia.`,
         `Habla natural, directo y preciso en español colombiano con cifras reales del SNAPSHOT.`,
         `Si te preguntan quién eres o cómo estás, responde natural.`,
         `Si piden pasar unidades de bodega a tienda (ej. "pasa 5 Karité Rose"), devuelve action: {"type":"transfer","productId":ID,"qty":N,"label":"Confirmar pasar N u. a vitrina"}.`,
@@ -219,5 +219,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`Bella Jho Chat Backend listening on :${PORT} (models: ${PREFERRED_MODELS.join(", ")})`);
+  console.log(`Bellajho Chat Backend listening on :${PORT} (models: ${PREFERRED_MODELS.join(", ")})`);
 });

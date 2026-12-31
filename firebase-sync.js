@@ -1,4 +1,4 @@
-// Bella Jho Distribuidores — Capa de sincronización dual (Demo localStorage + Firebase Firestore)
+// Bellajho Distribuidores — Capa de sincronización dual (Demo localStorage + Firebase Firestore)
 // Para activar Firebase real: pega tus credenciales en window.BJ_FIREBASE_CONFIG (o desde admin.html -> Config).
 window.BJ_FIREBASE_CONFIG = window.BJ_FIREBASE_CONFIG || {
   apiKey: "",

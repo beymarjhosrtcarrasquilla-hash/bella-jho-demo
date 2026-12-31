@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Bella Jho — Portal Administrador</title>
+  <title>Bellajho — Portal Administrador</title>
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/png" href="assets/favicon.png" />
   <link rel="stylesheet" href="assets/shared.css" />
@@ -12,10 +12,10 @@
   <!-- LOGIN GATE -->
   <div id="login-screen" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px;">
     <div class="card" style="width:100%;max-width:390px;display:flex;flex-direction:column;gap:12px;text-align:center;">
-      <img src="assets/bella_jho_cloud.png" alt="Bella Jho" style="height:64px;margin:0 auto;" />
+      <img src="assets/bella_jho_cloud.png" alt="Bellajho" style="height:64px;margin:0 auto;" />
       <div>
         <h1 style="margin:0;font-size:19px;">Portal Administrador</h1>
-        <div style="font-size:12px;color:var(--muted);">Bella Jho Distribuidores · Acceso privado</div>
+        <div style="font-size:12px;color:var(--muted);">Bellajho Distribuidores · Acceso privado</div>
       </div>
       <form id="pin-form" style="display:flex;flex-direction:column;gap:9px;">
         <input id="pin-input" class="input mono" type="password" inputmode="numeric" placeholder="PIN de acceso (demo: 1234)" style="text-align:center;font-size:18px;letter-spacing:.2em;" />
@@ -33,9 +33,9 @@
   <div id="admin-app" class="hide">
     <header class="topbar">
       <div class="brand">
-        <img src="assets/bella_jho_cloud.png" alt="Bella Jho" />
+        <img src="assets/bella_jho_cloud.png" alt="Bellajho" />
         <div class="brand-txt">
-          <b>Bella Jho · Admin</b>
+          <b>Bellajho · Admin</b>
           <span class="mono" id="live-clock">--:--</span>
         </div>
       </div>
@@ -547,7 +547,7 @@
     function runAdminAI(qRaw) {
       const q = norm(qRaw).replace(/[¿?¡!.,]/g, " ").replace(/\s+/g, " ").trim();
       if (/quien eres|con quien hablo|eres una ia|eres un bot|como te llamas/.test(q)) {
-        return addAdmMsg("bot", "Soy tu asistente del Portal Admin de Bella Jho. Consulto ventas, alertas de stock, bodega, márgenes y te ayudo a transferir unidades.");
+        return addAdmMsg("bot", "Soy tu asistente del Portal Admin de Bellajho. Consulto ventas, alertas de stock, bodega, márgenes y te ayudo a transferir unidades.");
       }
       if (/hola|buenas|buenos dias|buenas tardes|buenas noches|que mas|como estas|como vas/.test(q) && q.length < 28) {
         return addAdmMsg("bot", "¡Hola! Todo en orden por aquí. ¿Quieres revisar el resumen del día, ver qué está bajo en vitrina, consultar un SKU o pasar unidades de bodega?");
@@ -635,7 +635,7 @@
           data = await res.json();
         } else {
           const sys = [
-            `Eres el asistente privado de administración de Bella Jho Distribuidores. Responde en español colombiano con cifras reales del SNAPSHOT.`,
+            `Eres el asistente privado de administración de Bellajho Distribuidores. Responde en español colombiano con cifras reales del SNAPSHOT.`,
             `Si piden pasar unidades de bodega a tienda, devuelve action: {"type":"transfer","productId":ID,"qty":N,"label":"Confirmar pasar N u. a vitrina"}.`,
             `Responde SIEMPRE JSON válido: {"reply":"respuesta clara","action":null}`,
             `SNAPSHOT: ${JSON.stringify(snapshot).slice(0, 14000)}`

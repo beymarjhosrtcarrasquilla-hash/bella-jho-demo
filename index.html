@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Bella Jho Distribuidores — Tienda Online</title>
-  <meta name="description" content="Catálogo oficial de Bella Jho Distribuidores: maquillaje, skincare y accesorios. Pide fácil por WhatsApp." />
-  <meta property="og:title" content="Bella Jho Distribuidores — Tienda Online" />
+  <title>Bellajho Distribuidores — Tienda Online</title>
+  <meta name="description" content="Catálogo oficial de Bellajho Distribuidores: maquillaje, skincare y accesorios. Pide fácil por WhatsApp." />
+  <meta property="og:title" content="Bellajho Distribuidores — Tienda Online" />
   <meta property="og:description" content="Maquillaje, skincare y accesorios. Pide directo al 318 885 17 11." />
   <meta property="og:image" content="assets/bella_jho_banner.jpg" />
   <link rel="icon" type="image/png" href="assets/favicon.png" />
@@ -14,9 +14,9 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <img src="assets/bella_jho_cloud.png" alt="Bella Jho Distribuidores" />
+      <img src="assets/bella_jho_cloud.png" alt="Bellajho Distribuidores" />
       <div class="brand-txt">
-        <b>Bella Jho</b>
+        <b>Bellajho</b>
         <span>Maquillaje · Skincare · Accesorios</span>
       </div>
     </div>
@@ -56,9 +56,9 @@
     <section id="tab-info" class="hide">
       <div class="card" style="display:flex;flex-direction:column;gap:12px;">
         <div style="display:flex;align-items:center;gap:12px;">
-          <img src="assets/bella_jho_banner.jpg" alt="Bella Jho" style="width:76px;height:76px;object-fit:cover;border-radius:16px;border:1px solid var(--line);" />
+          <img src="assets/bella_jho_banner.jpg" alt="Bellajho" style="width:76px;height:76px;object-fit:cover;border-radius:16px;border:1px solid var(--line);" />
           <div>
-            <h2 style="margin:0;font-size:18px;">Bella Jho Distribuidores</h2>
+            <h2 style="margin:0;font-size:18px;">Bellajho Distribuidores</h2>
             <div style="color:var(--muted);font-size:12.5px;">Tienda de maquillaje, skincare y accesorios</div>
           </div>
         </div>
@@ -135,7 +135,7 @@
     <div class="sheet" style="max-height:84vh;">
       <div class="sheet-hd">
         <div>
-          <h3>💬 Asistente Bella Jho</h3>
+          <h3>💬 Asistente Bellajho</h3>
           <div id="chat-sub" style="font-size:11px;color:var(--muted);">Precios, disponibilidad y recomendaciones</div>
         </div>
         <button type="button" class="x-btn" id="chat-close">&times;</button>
@@ -516,7 +516,7 @@
         return addMsg("bot", `¡Todo muy bien, gracias por preguntar! Estoy listo para ayudarte en ${STORE.name}. Dime qué buscas (ej. "paletas económicas", "base matte", "Bioaqua") o pregúntame por pagos y envíos.`);
       }
       if (/^(hola|buenas|buenos dias|buenas tardes|buenas noches|ey|saludos|que tal|hola buenas)$/.test(q)) {
-        return addMsg("bot", "¡Hola! Soy el asistente de Bella Jho. Dime qué buscas (ej. \"paleta económica\", \"base matte\", \"Bioaqua\" o \"algo de menos de 20000\") y te muestro las fotos y precios.");
+        return addMsg("bot", "¡Hola! Soy el asistente de Bellajho. Dime qué buscas (ej. \"paleta económica\", \"base matte\", \"Bioaqua\" o \"algo de menos de 20000\") y te muestro las fotos y precios.");
       }
       if (/chao|adios|hasta luego|nos vemos|gracias|muchas gracias|excelente|perfecto|listo|dale gracias/.test(q) && q.length < 30) {
         return addMsg("bot", "¡Con mucho gusto! Cuando quieras volver a mirar productos o hacer tu pedido, aquí estoy.");
