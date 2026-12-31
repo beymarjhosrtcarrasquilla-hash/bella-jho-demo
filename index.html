@@ -373,9 +373,55 @@
     $("prod-modal").onclick = e => { if (e.target === $("prod-modal")) $("prod-modal").classList.remove("open"); };
     window.bjOpenProd = openProd;
 
-    // Cart & Order submission (saves order live to shared store -> admin.html!)
+    // Cart & Order submission (2-step: 1) Solicitar pedido -> 2) optional WhatsApp confirmation)
+    let lastSubmittedOrder = null;
     function renderCart() {
       const entries = Object.entries(cart).map(([id, q]) => ({ p: products.find(x => x.id === Number(id)), q })).filter(e => e.p && e.q > 0);
+      if (entries.length) lastSubmittedOrder = null;
+
+      if (!entries.length && lastSubmittedOrder) {
+        const o = lastSubmittedOrder;
+        const waLines = [
+          `¡Hola ${STORE.name}! 👋 Acabo de solicitar un pedido en la tienda y quiero confirmarlo:`,
+          ``,
+          `🧾 *Pedido #${o.saved.id}*`,
+          `👤 Nombre: ${o.cust}`,
+          ...(o.phone ? [`📱 WhatsApp: ${o.phone}`] : []),
+          `💳 Pago: ${o.payment}`,
+          ``,
+          `*Productos:*`,
+          ...o.items.map(i => `• ${i.qty}x ${i.name}${i.code ? " (" + i.code + ")" : ""} — ${i.price > 0 ? cop(i.price * i.qty) : "Por confirmar"}`),
+          ``,
+          `*Total estimado:* ${cop(o.total)}${o.hasConsult ? " + por confirmar" : ""}`,
+          ``,
+          `¿Me confirmas disponibilidad y entrega, por favor? ¡Gracias!`
+        ];
+        const waHref = `https://wa.me/${STORE.whatsapp}?text=${encodeURIComponent(waLines.join("\n"))}`;
+        $("cart-items").innerHTML = `
+          <div style="text-align:center;padding:12px 0 6px;">
+            <div style="font-size:38px;line-height:1;">✅</div>
+            <h3 style="margin:8px 0 4px;font-size:18px;">¡Pedido solicitado!</h3>
+            <div class="mono" style="font-size:12.5px;font-weight:800;color:var(--brand);">Pedido #${o.saved.id}</div>
+            <p style="margin:8px auto 0;max-width:320px;font-size:12.8px;color:var(--muted);">
+              Tu pedido quedó registrado en nuestro sistema. Si quieres agilizar la atención, confírmalo por WhatsApp; si no, lo puedes dejar así y te escribiremos pronto.
+            </p>
+          </div>
+          <div class="card" style="box-shadow:none;background:var(--surface-2);margin-top:10px;display:grid;gap:6px;font-size:12.5px;">
+            <div style="display:flex;justify-content:space-between;"><b>Cliente</b><span>${o.cust}</span></div>
+            <div style="display:flex;justify-content:space-between;"><b>Medio de pago</b><span>${o.payment}</span></div>
+            <div style="border-top:1px dashed var(--line);margin:2px 0;"></div>
+            ${o.items.map(i => `<div style="display:flex;justify-content:space-between;gap:8px;"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${i.qty}x ${i.name}</span><b style="flex-shrink:0;">${i.price > 0 ? cop(i.price * i.qty) : "Por confirmar"}</b></div>`).join("")}
+            <div style="display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:6px;font-size:14px;"><b>Total estimado</b><b style="color:var(--brand);">${cop(o.total)}${o.hasConsult ? " + por confirmar" : ""}</b></div>
+          </div>`;
+        $("cart-summary").innerHTML = `
+          <div style="display:grid;gap:8px;">
+            <a class="btn teal" href="${waHref}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;">Confirmar pedido por WhatsApp ↗</a>
+            <button type="button" class="btn sm" id="ord-done-shop">Dejar así y seguir comprando</button>
+          </div>`;
+        $("ord-done-shop").onclick = () => { lastSubmittedOrder = null; goTab("shop"); renderCart(); };
+        return;
+      }
+
       if (!entries.length) {
         $("cart-items").innerHTML = `<div style="text-align:center;color:var(--muted);padding:20px 0;">Tu carrito está vacío.<br><button type="button" class="btn primary sm" style="margin-top:10px;" id="go-shop-btn">Explorar tienda</button></div>`;
         $("cart-summary").innerHTML = "";
@@ -412,7 +458,7 @@
           </select>
         </div>
         <div style="display:grid;gap:8px;">
-          <button type="button" class="btn primary" id="ord-send">Confirmar pedido y enviar a WhatsApp ↗</button>
+          <button type="button" class="btn primary" id="ord-send">Solicitar pedido</button>
           <button type="button" class="btn rose sm" id="ord-clear">Vaciar carrito</button>
         </div>`;
       $("ord-clear").onclick = () => { cart = {}; saveCart(); renderShop(); renderCart(); };
@@ -422,15 +468,9 @@
         const payment = $("ord-pay").value;
         const items = entries.map(({ p, q }) => ({ id: p.id, code: p.code, name: p.name, qty: q, price: p.price }));
         const saved = S.createOrder({ customer: cust, phone, payment, items, total, channel: "Tienda Web" });
-        const lines = [
-          `Hola ${STORE.name}, soy ${cust}.`,
-          `Pedido #${saved.id} (${payment}):`,
-          ...items.map(i => `• ${i.qty}x ${i.name} — ${i.price > 0 ? cop(i.price * i.qty) : "Por confirmar"}`),
-          `Total estimado: ${cop(total)}${hasConsult ? " + por confirmar" : ""}`
-        ];
+        lastSubmittedOrder = { saved, cust, phone, payment, items, total, hasConsult };
         cart = {}; saveCart(); renderShop(); renderCart();
-        toast(`Pedido #${saved.id} registrado`);
-        window.open(`https://wa.me/${STORE.whatsapp}?text=${encodeURIComponent(lines.join("\n"))}`, "_blank", "noopener");
+        toast(`Pedido #${saved.id} solicitado ✅`);
       };
     }
 
