@@ -215,6 +215,29 @@
             <button type="button" class="btn rose sm" id="logout-btn" style="flex:1;">Cerrar sesión</button>
           </div>
         </div>
+        <div class="card" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px;">
+          <h3 style="margin:0;font-size:15px;">🏪 Datos de la tienda y reglas IA</h3>
+          <div style="font-size:11.5px;color:var(--muted);">También puedes pedirle estos cambios al asistente por texto o voz.</div>
+          <label style="font-size:11.5px;font-weight:700;color:var(--muted);">Teléfono / WhatsApp
+            <input id="cfg-wa" class="input" style="margin-top:3px;" placeholder="Ej: 318 885 17 11" />
+          </label>
+          <label style="font-size:11.5px;font-weight:700;color:var(--muted);">Dirección del punto físico
+            <input id="cfg-addr" class="input" style="margin-top:3px;" placeholder="Ej: Calle 15 #8-20, Local 3" />
+          </label>
+          <label style="font-size:11.5px;font-weight:700;color:var(--muted);">Horario de atención
+            <input id="cfg-hours" class="input" style="margin-top:3px;" placeholder="Lun–Sáb 9:00 a. m. – 7:00 p. m." />
+          </label>
+          <label style="font-size:11.5px;font-weight:700;color:var(--muted);">Envíos y domicilios
+            <input id="cfg-delivery" class="input" style="margin-top:3px;" placeholder="Domicilio local y envíos nacionales" />
+          </label>
+          <label style="font-size:11.5px;font-weight:700;color:var(--muted);">Notas y estilo para el bot de clientes
+            <textarea id="cfg-cust-note" class="input" rows="2" style="margin-top:3px;resize:vertical;" placeholder="Ej: Menciona que esta semana hay domicilio gratis desde $80.000. Recomienda siempre protector solar."></textarea>
+          </label>
+          <label style="font-size:11.5px;font-weight:700;color:var(--muted);">Preferencias para el asistente admin
+            <textarea id="cfg-admin-note" class="input" rows="2" style="margin-top:3px;resize:vertical;" placeholder="Ej: Respuestas cortas y directas. Prioriza avisar si algo baja de 3 unidades."></textarea>
+          </label>
+          <button type="button" class="btn primary sm" id="cfg-store-save">💾 Guardar tienda e IA</button>
+        </div>
         <details class="card" style="padding:10px 14px;">
           <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--muted);">Opciones avanzadas</summary>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
@@ -344,12 +367,15 @@
 
   <script src="data/catalog.js?v=2"></script>
   <script src="data/internal.js"></script>
-  <script src="firebase-sync.js?v=2"></script>
+  <script src="firebase-sync.js?v=3"></script>
   <script>
   (function () {
     const S = window.BJ_SYNC;
     S.initFirebaseIfConfigured();
     S.applyTheme(S.getTheme());
+    if (S.pullStoreConfig) {
+      S.pullStoreConfig().then(() => { if (typeof renderCfg === "function") renderCfg(); });
+    }
 
     const $ = id => document.getElementById(id);
     const cop = n => "$" + Number(n || 0).toLocaleString("es-CO");
@@ -1505,6 +1531,32 @@
       if ($("ai-gemini-key") && !$("ai-gemini-key").value) $("ai-gemini-key").value = gKey;
       if ($("ai-url") && !$("ai-url").value) $("ai-url").value = aiUrl;
       if ($("ai-secret") && !$("ai-secret").value) $("ai-secret").value = localStorage.getItem("bj_v2_admin_secret") || "";
+      if (S.getStoreConfig) {
+        const sc = S.getStoreConfig();
+        if ($("cfg-wa") && document.activeElement !== $("cfg-wa")) $("cfg-wa").value = sc.whatsappLabel || "";
+        if ($("cfg-addr") && document.activeElement !== $("cfg-addr")) $("cfg-addr").value = sc.address || "";
+        if ($("cfg-hours") && document.activeElement !== $("cfg-hours")) $("cfg-hours").value = sc.hours || "";
+        if ($("cfg-delivery") && document.activeElement !== $("cfg-delivery")) $("cfg-delivery").value = sc.delivery || "";
+        if ($("cfg-cust-note") && document.activeElement !== $("cfg-cust-note")) $("cfg-cust-note").value = sc.customerNote || "";
+        if ($("cfg-admin-note") && document.activeElement !== $("cfg-admin-note")) $("cfg-admin-note").value = sc.adminNote || "";
+      }
+    }
+    if ($("cfg-store-save")) {
+      $("cfg-store-save").onclick = async () => {
+        const patch = {
+          whatsappLabel: $("cfg-wa").value.trim(),
+          address: $("cfg-addr").value.trim(),
+          hours: $("cfg-hours").value.trim(),
+          delivery: $("cfg-delivery").value.trim(),
+          customerNote: $("cfg-cust-note").value.trim(),
+          adminNote: $("cfg-admin-note").value.trim()
+        };
+        const api = S.getChatApiUrl ? S.getChatApiUrl() : "";
+        const key = localStorage.getItem("bj_v2_admin_secret") || sessionStorage.getItem("bj_v2_session_pin") || (sessionStorage.getItem(AUTH_KEY) === "1" ? DEMO_PIN : "");
+        const res = S.pushStoreConfig ? await S.pushStoreConfig(api, key, patch) : { ok: false };
+        renderCfg();
+        toast(res.ok ? "✅ Tienda e IA actualizadas para ambos bots" : "Guardado en este dispositivo");
+      };
     }
     $("ai-save").onclick = () => {
       const k = S.setGeminiKey($("ai-gemini-key").value);
@@ -1848,6 +1900,7 @@
           facturasConfirmadas: sales.slice(0, 8).map(s => ({ id: s.invoiceId || s.id, total: s.total, payment: s.payment, items: (s.items || []).map(i => `${i.qty}x ${i.name}`) })),
           pedidosDetalle: orders.slice(0, 15).map(o => ({ id: o.id, customer: o.customer, total: o.total, status: o.status, paymentStatus: o.paymentStatus || "Por pagar", payment: o.payment })),
           totalSkus: products.length,
+          storeConfig: S.getStoreConfig ? S.getStoreConfig() : {},
           agotados: products.filter(p => p.stock <= 0).slice(0, 15).map(p => ({ id: p.id, name: p.name, bodega: (internal[String(p.id)] || {}).bodega || 0 })),
           bajoStock: products.filter(p => p.stock > 0 && p.stock <= (p.min || 2)).slice(0, 15).map(p => ({ id: p.id, name: p.name, tienda: p.stock, bodega: (internal[String(p.id)] || {}).bodega || 0 })),
           productos: products.slice(0, 150).map(p => {
@@ -1900,6 +1953,54 @@
             label: data.action.label || `Confirmar pasar ${data.action.qty || 5} u. → Tienda`,
             run: () => { admMove(Number(data.action.productId), Number(data.action.qty) || 5); addAdmMsg("bot", "Transferencia ejecutada."); }
           };
+        } else if (data.action && data.action.type === "update_store" && data.action.patch) {
+          const labels = {
+            name: "Nombre", whatsappLabel: "WhatsApp", whatsapp: "WhatsApp (núm.)",
+            address: "Dirección", city: "Ciudad", hours: "Horario", delivery: "Envíos",
+            customerNote: "Nota clientes IA", adminNote: "Nota admin IA"
+          };
+          const patch = data.action.patch;
+          const escH = s => String(s || "").replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+          previewEl = document.createElement("div");
+          previewEl.className = "chat-card-box";
+          previewEl.innerHTML =
+            `<div class="cc-hd"><span>🏪 Actualizar tienda / IA</span></div>` +
+            Object.entries(patch).map(([k, v]) =>
+              `<div class="cc-row"><b>${escH(labels[k] || k)}:</b> <span>${escH(Array.isArray(v) ? v.join(", ") : v)}</span></div>`
+            ).join("");
+          act = {
+            label: data.action.label || "✅ Confirmar actualizar tienda",
+            run: async () => {
+              const res = S.pushStoreConfig ? await S.pushStoreConfig(api, adminKey, patch) : { ok: false };
+              renderCfg();
+              addAdmMsg("bot", res.ok ? "Listo, datos actualizados para clientes y administración." : "Listo, guardado en este dispositivo.");
+            }
+          };
+        } else if (data.action && data.action.type === "edit_product" && data.action.productId && data.action.patch) {
+          const pid = Number(data.action.productId);
+          const curP = products.find(x => x.id === pid);
+          if (curP) {
+            const patch = data.action.patch;
+            const escH = s => String(s || "").replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+            const fmtVal = (k, v) => k === "price" ? cop(v) : (k === "stock" ? `${v} u.` : v);
+            const pLabels = { name: "Nombre", price: "Precio", stock: "Stock tienda", desc: "Descripción", cat: "Categoría" };
+            previewEl = document.createElement("div");
+            previewEl.className = "chat-card-box";
+            previewEl.innerHTML =
+              `<div class="cc-hd"><span>✏️ Editar producto</span><span>${escH(curP.code || "")}</span></div>` +
+              `<div style="font-weight:700;font-size:12px;margin-bottom:3px;">${escH(curP.name)}</div>` +
+              Object.entries(patch).map(([k, v]) =>
+                `<div class="cc-row"><b>${escH(pLabels[k] || k)}:</b> <span>${escH(fmtVal(k, curP[k]))} → ${escH(fmtVal(k, v))}</span></div>`
+              ).join("");
+            act = {
+              label: data.action.label || "✅ Confirmar editar producto",
+              run: () => {
+                S.updateProduct(pid, patch);
+                renderAll();
+                addAdmMsg("bot", `Listo, "${patch.name || curP.name}" actualizado.`);
+              }
+            };
+          }
         } else if (data.action && data.action.type === "draft_add" && Array.isArray(data.action.items)) {
           const d = ensureDraft();
           if (data.action.payment) d.payment = data.action.payment;

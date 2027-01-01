@@ -18,6 +18,84 @@ const ALLOWED_ORIGINS = new Set([
   "http://127.0.0.1:8080"
 ]);
 
+// Live store info & owner AI instructions (kept in memory; synced with clients via /store-config)
+let storeConfig = {
+  name: "Bellajho Distribuidores",
+  whatsapp: "573188851711",
+  whatsappLabel: "318 885 17 11",
+  address: "",
+  city: "Colombia",
+  payments: ["Efectivo", "Nequi", "Daviplata", "Transferencia"],
+  hours: "Lun–Sáb 9:00 a. m. – 7:00 p. m.",
+  delivery: "Domicilio local y envíos nacionales",
+  customerNote: "",
+  adminNote: "",
+  updatedAt: null
+};
+function normalizeWaDigits(raw) {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.length === 10 && digits.startsWith("3")) return "57" + digits;
+  return digits;
+}
+function applyStoreConfigPatch(patch = {}) {
+  if (!patch || typeof patch !== "object") return storeConfig;
+  const next = { ...storeConfig };
+  if (typeof patch.name === "string" && patch.name.trim()) next.name = patch.name.trim().slice(0, 80);
+  if (typeof patch.whatsappLabel === "string" && patch.whatsappLabel.trim()) {
+    next.whatsappLabel = patch.whatsappLabel.trim().slice(0, 40);
+    const digits = normalizeWaDigits(patch.whatsapp || patch.whatsappLabel);
+    if (digits) next.whatsapp = digits;
+  } else if (typeof patch.whatsapp === "string" && patch.whatsapp.trim()) {
+    const digits = normalizeWaDigits(patch.whatsapp);
+    if (digits) {
+      next.whatsapp = digits;
+      next.whatsappLabel = digits.startsWith("57") && digits.length === 12
+        ? `${digits.slice(2, 5)} ${digits.slice(5, 8)} ${digits.slice(8, 10)} ${digits.slice(10)}`
+        : digits;
+    }
+  }
+  if (typeof patch.address === "string") next.address = patch.address.trim().slice(0, 200);
+  if (typeof patch.city === "string" && patch.city.trim()) next.city = patch.city.trim().slice(0, 80);
+  if (typeof patch.hours === "string" && patch.hours.trim()) next.hours = patch.hours.trim().slice(0, 120);
+  if (typeof patch.delivery === "string" && patch.delivery.trim()) next.delivery = patch.delivery.trim().slice(0, 160);
+  if (Array.isArray(patch.payments) && patch.payments.length) {
+    next.payments = patch.payments.map(x => String(x || "").trim()).filter(Boolean).slice(0, 8);
+  }
+  if (typeof patch.customerNote === "string") next.customerNote = patch.customerNote.trim().slice(0, 1000);
+  if (typeof patch.adminNote === "string") next.adminNote = patch.adminNote.trim().slice(0, 1000);
+  next.updatedAt = new Date().toISOString();
+  storeConfig = next;
+  return storeConfig;
+}
+function cleanStorePatch(raw = {}) {
+  const out = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const k of ["name", "whatsapp", "whatsappLabel", "address", "city", "hours", "delivery", "customerNote", "adminNote"]) {
+    if (typeof raw[k] === "string") out[k] = raw[k].trim().slice(0, k.endsWith("Note") ? 1000 : 200);
+  }
+  if (Array.isArray(raw.payments) && raw.payments.length) {
+    out.payments = raw.payments.map(x => String(x || "").trim()).filter(Boolean).slice(0, 8);
+  }
+  return out;
+}
+function cleanProductPatch(raw = {}) {
+  const out = {};
+  if (!raw || typeof raw !== "object") return out;
+  if (typeof raw.name === "string" && raw.name.trim()) out.name = raw.name.trim().slice(0, 120);
+  if (typeof raw.desc === "string") out.desc = raw.desc.trim().slice(0, 400);
+  if (typeof raw.cat === "string" && raw.cat.trim()) out.cat = raw.cat.trim().slice(0, 40);
+  if (raw.price !== undefined && raw.price !== null && raw.price !== "") {
+    const p = Number(raw.price);
+    if (!Number.isNaN(p) && p >= 0) out.price = Math.round(p);
+  }
+  if (raw.stock !== undefined && raw.stock !== null && raw.stock !== "") {
+    const st = Number(raw.stock);
+    if (!Number.isNaN(st) && st >= 0) out.stock = Math.round(st);
+  }
+  return out;
+}
+
 // Lightweight in-memory daily activity tracker (America/Bogota)
 function bogotaParts() {
   const fmt = new Intl.DateTimeFormat("en-CA", {
@@ -315,6 +393,10 @@ const server = http.createServer(async (req, res) => {
     }, origin);
   }
 
+  if (req.method === "GET" && url.pathname === "/store-config") {
+    return sendJson(res, 200, { ok: true, config: storeConfig }, origin);
+  }
+
   if (req.method === "GET" && url.pathname === "/stats") {
     const provided = String(req.headers["x-admin-key"] || "").trim();
     if (ADMIN_SECRET && provided !== ADMIN_SECRET) {
@@ -357,10 +439,23 @@ const server = http.createServer(async (req, res) => {
   }
 
   try {
+    if (url.pathname === "/store-config") {
+      const provided = String(req.headers["x-admin-key"] || "").trim();
+      if (ADMIN_SECRET && provided !== ADMIN_SECRET) {
+        return sendJson(res, 401, { error: "No autorizado" }, origin);
+      }
+      const next = applyStoreConfigPatch(payload.config || payload);
+      return sendJson(res, 200, { ok: true, config: next }, origin);
+    }
+
     if (url.pathname === "/chat/customer") {
       const { sessionId = "", message, history = [], catalog = [], store = {} } = payload;
       if (!message) return sendJson(res, 400, { error: "Empty message" }, origin);
       recordCustomerActivity(sessionId, message);
+
+      const eff = storeConfig.updatedAt
+        ? { ...store, ...storeConfig }
+        : { ...storeConfig, ...store };
 
       const compact = Array.isArray(catalog)
         ? catalog.slice(0, 160).map(p => ({
@@ -369,14 +464,16 @@ const server = http.createServer(async (req, res) => {
         : [];
 
       const sys = [
-        `Eres una asesora real de ventas de "${store.name || "Bellajho Distribuidores"}" en Colombia.`,
+        `Eres una asesora real de ventas de "${eff.name || "Bellajho Distribuidores"}" en Colombia.`,
         `Habla natural, cercana, breve y con instinto comercial en español colombiano. Nunca digas que eres una IA, bot o modelo de lenguaje; atiende como una asesora de tienda real.`,
         `TRATO NEUTRO: NO asumas género si el cliente no lo ha dicho (evita decir "hermosa", "reina", "parce" o "bro" a ciegas; usa "hola", "con mucho gusto", "te cuento"). Si el cliente dice que es hombre o mujer, adapta el trato y las recomendaciones a ese dato en toda la conversación.`,
         `Si te saludan o hacen charla casual ("¿con quién hablo?", "¿cómo estás?", "hola"), responde natural y amable sin decir que no encontraste productos.`,
-        `Medios de pago: ${(store.payments || ["Efectivo", "Nequi", "Daviplata"]).join(", ")}.`,
-        `WhatsApp pedidos: ${store.whatsappLabel || "318 885 17 11"}.`,
-        `Envíos: ${store.delivery || "Domicilio local y envíos nacionales"}.`,
-        `Horario: ${store.hours || "Lun–Sáb 9:00 a. m. – 7:00 p. m."}.`,
+        `Medios de pago: ${(eff.payments || ["Efectivo", "Nequi", "Daviplata"]).join(", ")}.`,
+        `WhatsApp pedidos: ${eff.whatsappLabel || "318 885 17 11"}.`,
+        eff.address ? `Dirección punto físico: ${eff.address}.` : ``,
+        `Envíos: ${eff.delivery || "Domicilio local y envíos nacionales"}.`,
+        `Horario: ${eff.hours || "Lun–Sáb 9:00 a. m. – 7:00 p. m."}.`,
+        eff.customerNote ? `INSTRUCCIONES Y RECOMENDACIONES DEL DUEÑO PARA CLIENTES (SÍGUELAS CON PRIORIDAD): ${eff.customerNote}` : ``,
         `CRITERIO ESTRICTO E INSTINTO DE VENTA:`,
         `1. CALIDAD ANTES QUE CANTIDAD: devuelve SOLO los productos que encajen DE VERDAD con lo que pidió el cliente (0 a 5). JAMÁS rellenes con productos irrelevantes para completar la lista.`,
         `2. VENTA CONSULTIVA (INSTINTO COMERCIAL): analiza lo que el cliente busca y el historial del chat para armar una rutina o combo útil. Ejemplo: si pide algo para la cara o higiene, ofrece la base (limpieza/jabón o protector solar) y remata con 1 pregunta corta de cierre o complemento real del catálogo (ej. "¿Quieres también algo para hidratar, oler rico o controlar el brillo?"). NUNCA seas intensa ni inventes productos que no estén en CATALOGO.`,
@@ -448,6 +545,10 @@ const server = http.createServer(async (req, res) => {
       if (!message) return sendJson(res, 400, { error: "Empty message" }, origin);
       const chatActivity = getPublicActivitySnapshot();
       const pedidosBackend = { summary: getOrdersSummary(ordersStore), recientes: ordersStore.slice(0, 15) };
+      const effStoreCfg = storeConfig.updatedAt
+        ? { ...storeConfig }
+        : { ...storeConfig, ...(snapshot.storeConfig || {}) };
+      const effAdminNote = String(effStoreCfg.adminNote || "").trim();
 
       const sys = [
         `Eres el asistente privado de administración de Bellajho Distribuidores en Colombia.`,
@@ -467,9 +568,13 @@ const server = http.createServer(async (req, res) => {
         `3. Cancelar/borrar la factura en curso ("cancela el pedido", "borra esta factura", "vacía la venta", "empecemos de nuevo"): {"type":"draft_clear"}`,
         `4. Cerrar/confirmar la factura completa ("ya, cóbrala", "confirma la factura", "guárdala por Nequi"): {"type":"draft_confirm","payment":"Efectivo|Nequi|Daviplata|null"}`,
         `5. Transferir bodega -> tienda: {"type":"transfer","productId":ID,"qty":N,"label":"Confirmar pasar N u. a vitrina"}`,
-        `6. Enviar ticket o prueba a soporte técnico (cambios, errores, mejoras, "dile a soporte", "prueba de vinculación/desconexión", código para Telegram/soporte): {"type":"support","title":"Título corto (incluye el código exacto si lo dieron)","details":"Descripción clara incluyendo el código exacto","priority":"normal|alta","label":"Enviar a soporte técnico"}`,
+        `6. Actualizar datos de la tienda o instrucciones de la IA (cuando el dueño pida cambiar WhatsApp/teléfono, dirección del punto físico, horario, envíos, o dejar una nota/recomendación/estilo de respuesta para el bot de clientes o el de administración): {"type":"update_store","patch":{"whatsappLabel":"...","address":"...","hours":"...","delivery":"...","customerNote":"...","adminNote":"..."},"label":"Confirmar actualizar tienda"} (incluye SOLO las claves que el dueño pidió cambiar; si pide AGREGAR una nota nueva sin borrar la anterior, lee INFO_TIENDA_Y_NOTAS_IA y devuelve el texto completo concatenado).`,
+        `7. Editar un producto del catálogo (cambiar nombre, precio, stock en tienda, descripción o categoría): {"type":"edit_product","productId":ID,"patch":{"name":"...","price":N,"stock":N,"desc":"..."},"label":"Confirmar editar producto"} (incluye SOLO las claves que cambian y usa siempre el ID numérico real del SNAPSHOT).`,
+        `8. Enviar ticket o prueba a soporte técnico (cambios de código/diseño, errores, mejoras, "dile a soporte", código para Telegram/soporte): {"type":"support","title":"Título corto (incluye el código exacto si lo dieron)","details":"Descripción clara incluyendo el código exacto","priority":"normal|alta","label":"Enviar a soporte técnico"}`,
+        effAdminNote ? `PREFERENCIAS E INSTRUCCIONES DEL DUEÑO PARA TI (ASISTENTE ADMIN): ${effAdminNote}` : ``,
         `TABLA DESPLEGABLE OPCIONAL ("table"): cuando muestres 2 o más productos, pedidos, alertas de bajo stock o márgenes, devuelve {"title":"Resumen (N)","columns":["Col1","Col2"],"rows":[["Val1","Val2"]]} para mostrarla colapsada. Si no aplica, null.`,
         `Responde SIEMPRE JSON válido SIN texto extra ni markdown: {"reply":"respuesta clara","action":null,"table":null}`,
+        `INFO_TIENDA_Y_NOTAS_IA: ${JSON.stringify(effStoreCfg)}`,
         `FACTURA_EN_CURSO: ${JSON.stringify(draftInvoice || null)}`,
         `ACTIVIDAD_CHAT_HOY: ${JSON.stringify(chatActivity)}`,
         `PEDIDOS_BACKEND: ${JSON.stringify(pedidosBackend).slice(0, 6000)}`,
@@ -487,6 +592,26 @@ const server = http.createServer(async (req, res) => {
             qty: Math.max(1, Number(out.action.qty) || 1),
             label: String(out.action.label || "Confirmar transferencia")
           };
+        } else if (t === "update_store" && out.action.patch && typeof out.action.patch === "object") {
+          const patch = cleanStorePatch(out.action.patch);
+          if (Object.keys(patch).length) {
+            action = {
+              type: "update_store",
+              patch,
+              label: String(out.action.label || "Confirmar actualizar tienda").slice(0, 60)
+            };
+          }
+        } else if (t === "edit_product" && out.action.productId && out.action.patch && typeof out.action.patch === "object") {
+          const pid = Number(out.action.productId);
+          const patch = cleanProductPatch(out.action.patch);
+          if (!Number.isNaN(pid) && pid > 0 && Object.keys(patch).length) {
+            action = {
+              type: "edit_product",
+              productId: pid,
+              patch,
+              label: String(out.action.label || "Confirmar editar producto").slice(0, 60)
+            };
+          }
         } else if ((t === "draft_add" || t === "sale") && Array.isArray(out.action.items) && out.action.items.length) {
           const cleanItems = out.action.items
             .map(i => ({ productId: Number(i.productId), qty: Math.max(1, Number(i.qty) || 1) }))

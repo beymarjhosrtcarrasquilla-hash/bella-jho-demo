@@ -23,6 +23,7 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
     sales: "bj_v2_sales",
     fbCfg: "bj_v2_firebase_cfg",
     chatUrl: "bj_v2_chat_api_url",
+    storeConfig: "bj_v2_store_config",
     theme: "bj_theme"
   };
 
@@ -479,6 +480,88 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
     throw new Error(lastErr);
   }
 
+  // Store info & AI instructions (shared between customer bot and admin bot)
+  function normalizeWaDigits(raw) {
+    const d = String(raw || "").replace(/\D/g, "");
+    if (!d) return "";
+    return (d.length === 10 && d.startsWith("3")) ? "57" + d : d;
+  }
+  function getStoreConfig() {
+    const base = {
+      name: "Bellajho Distribuidores",
+      whatsapp: "573188851711",
+      whatsappLabel: "318 885 17 11",
+      address: "",
+      city: "Colombia",
+      payments: ["Efectivo", "Nequi", "Daviplata", "Transferencia"],
+      hours: "Lun–Sáb 9:00 a. m. – 7:00 p. m.",
+      delivery: "Domicilio local y envíos nacionales",
+      customerNote: "",
+      adminNote: "",
+      ...(window.BJ_STORE || {})
+    };
+    const saved = readJSON(KEYS.storeConfig, null);
+    return saved && typeof saved === "object" ? { ...base, ...saved } : base;
+  }
+  function saveStoreConfig(patch = {}) {
+    const cur = getStoreConfig();
+    const next = { ...cur };
+    for (const k of ["name", "whatsapp", "whatsappLabel", "address", "city", "hours", "delivery", "customerNote", "adminNote"]) {
+      if (typeof patch[k] === "string") next[k] = patch[k].trim();
+    }
+    if (Array.isArray(patch.payments) && patch.payments.length) {
+      next.payments = patch.payments.map(x => String(x || "").trim()).filter(Boolean);
+    }
+    if (typeof patch.whatsappLabel === "string" && patch.whatsappLabel.trim()) {
+      const d = normalizeWaDigits(patch.whatsapp || patch.whatsappLabel);
+      if (d) next.whatsapp = d;
+    } else if (typeof patch.whatsapp === "string" && patch.whatsapp.trim()) {
+      const d = normalizeWaDigits(patch.whatsapp);
+      if (d) next.whatsapp = d;
+    }
+    next.updatedAt = patch.updatedAt || new Date().toISOString();
+    writeJSON(KEYS.storeConfig, next);
+    if (window.BJ_STORE && typeof window.BJ_STORE === "object") {
+      Object.assign(window.BJ_STORE, next);
+    }
+    broadcast("storeConfig", next);
+    if (fbState.db && fbState.ready) {
+      try { fbState.db.collection("config").doc("store").set(next, { merge: true }); } catch (e) {}
+    }
+    return next;
+  }
+  async function pullStoreConfig(apiUrl) {
+    const url = (apiUrl || getChatApiUrl() || "").trim().replace(/\/+$/, "");
+    if (!url) return getStoreConfig();
+    try {
+      const res = await fetch(url + "/store-config");
+      if (!res.ok) return getStoreConfig();
+      const data = await res.json();
+      if (data && data.config && data.config.updatedAt) {
+        return saveStoreConfig(data.config);
+      }
+    } catch (e) {}
+    return getStoreConfig();
+  }
+  async function pushStoreConfig(apiUrl, adminKey, patch) {
+    const url = (apiUrl || getChatApiUrl() || "").trim().replace(/\/+$/, "");
+    const localNext = saveStoreConfig(patch);
+    if (!url) return { ok: false, config: localNext, reason: "no-api" };
+    try {
+      const res = await fetch(url + "/store-config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Admin-Key": String(adminKey || "").trim() },
+        body: JSON.stringify({ config: localNext })
+      });
+      if (!res.ok) return { ok: false, config: localNext, status: res.status };
+      const data = await res.json();
+      const finalCfg = data && data.config ? saveStoreConfig(data.config) : localNext;
+      return { ok: true, config: finalCfg };
+    } catch (e) {
+      return { ok: false, config: localNext, error: String(e.message || e) };
+    }
+  }
+
   // Theme helper
   function getTheme() { return localStorage.getItem(KEYS.theme) || "light"; }
   function applyTheme(t) {
@@ -500,6 +583,7 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
     getInternal, saveInternal, transferBodegaToTienda,
     getOrders, createOrder, updateOrderStatus, updateOrderPayment,
     getSales, recordSale, updateSale, deleteSale,
+    getStoreConfig, saveStoreConfig, pullStoreConfig, pushStoreConfig,
     getTheme, applyTheme
   };
 })();

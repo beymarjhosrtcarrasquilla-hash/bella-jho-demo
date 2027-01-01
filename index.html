@@ -164,13 +164,16 @@
   <div class="toast" id="toast"></div>
 
   <script src="data/catalog.js?v=2"></script>
-  <script src="firebase-sync.js?v=2"></script>
+  <script src="firebase-sync.js?v=3"></script>
   <script>
   (function () {
     const S = window.BJ_SYNC;
-    const STORE = window.BJ_STORE;
+    const STORE = S.getStoreConfig ? S.getStoreConfig() : window.BJ_STORE;
     S.initFirebaseIfConfigured();
     S.applyTheme(S.getTheme());
+    if (S.pullStoreConfig) {
+      S.pullStoreConfig().then(cfg => { if (cfg && typeof cfg === "object") Object.assign(STORE, cfg); });
+    }
 
     const cop = n => n > 0 ? "$" + Number(n).toLocaleString("es-CO") : "Por confirmar";
     const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -539,7 +542,8 @@
         return addMsg("bot", `Aceptamos ${STORE.payments.join(", ")}. Puedes armar tu pedido en la pestaña Pedido y te lo confirmamos por WhatsApp (${STORE.whatsappLabel}).`);
       }
       if (/envio|domicilio|horario|hora|donde|ubicac|direccion|cali/.test(q)) {
-        return addMsg("bot", `${STORE.delivery}. Horario: ${STORE.hours}. Escríbenos al ${STORE.whatsappLabel} para coordinar tu entrega.`);
+        const addr = STORE.address ? ` Dirección: ${STORE.address}.` : "";
+        return addMsg("bot", `${STORE.delivery}.${addr} Horario: ${STORE.hours}. Escríbenos al ${STORE.whatsappLabel} para coordinar tu entrega.`);
       }
       if (/quien eres|con quien hablo|eres una ia|eres un bot|eres robot|como te llamas|quien me atiende|quien me responde/.test(q)) {
         return addMsg("bot", `¡Hola! Soy el asistente virtual de ${STORE.name}. Puedo ayudarte a buscar productos, ver precios, disponibilidad, medios de pago y coordinar tu pedido por WhatsApp (${STORE.whatsappLabel}).`);
@@ -685,7 +689,8 @@
         } else {
           const sys = [
             `Eres el asistente de ventas de "${STORE.name}" en Colombia. Habla claro, amable y breve.`,
-            `Pagos: ${STORE.payments.join(", ")}. WhatsApp: ${STORE.whatsappLabel}. ${STORE.delivery}. Horario: ${STORE.hours}.`,
+            `Pagos: ${STORE.payments.join(", ")}. WhatsApp: ${STORE.whatsappLabel}.${STORE.address ? " Dirección: " + STORE.address + "." : ""} ${STORE.delivery}. Horario: ${STORE.hours}.`,
+            STORE.customerNote ? `INSTRUCCIONES DEL DUEÑO PARA CLIENTES: ${STORE.customerNote}` : ``,
             `Solo recomienda productos del CATALOGO. Nunca inventes precios ni menciones costos o bodega. Si price es 0 di "por confirmar por WhatsApp".`,
             `Responde SIEMPRE JSON válido sin texto extra: {"reply":"texto corto","productIds":[1,2]}`,
             `CATALOGO: ${JSON.stringify(compactCat)}`
