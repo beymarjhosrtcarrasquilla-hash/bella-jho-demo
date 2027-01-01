@@ -162,6 +162,91 @@ function getPublicActivitySnapshot() {
   };
 }
 
+// Bounded, anonymized customer chat history (admin-only read, no raw IDs, auto-pruned)
+const MAX_CHAT_SESSIONS = 80;
+const MAX_MSGS_PER_SESSION = 20;
+const CHAT_TTL_MS = 14 * 24 * 3600 * 1000;
+const customerChats = new Map();
+function shortClientTag(sid) {
+  const s = String(sid || "anon");
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+  return "Cliente #" + Math.abs(h).toString(36).toUpperCase().slice(0, 4).padStart(4, "0");
+}
+function pruneCustomerChats() {
+  const cutoff = Date.now() - CHAT_TTL_MS;
+  for (const [k, v] of customerChats) {
+    if (new Date(v.updatedAt).getTime() < cutoff) customerChats.delete(k);
+  }
+  while (customerChats.size > MAX_CHAT_SESSIONS) {
+    let oldestKey = null, oldestTs = Infinity;
+    for (const [k, v] of customerChats) {
+      const t = new Date(v.updatedAt).getTime();
+      if (t < oldestTs) { oldestTs = t; oldestKey = k; }
+    }
+    if (!oldestKey) break;
+    customerChats.delete(oldestKey);
+  }
+}
+function recordCustomerTurn(sessionId, userMsg, botReply, productNames = [], missingItem = null) {
+  const sid = String(sessionId || "anon").slice(0, 64);
+  const now = new Date().toISOString();
+  const { date } = bogotaParts();
+  let th = customerChats.get(sid);
+  if (!th) {
+    th = {
+      id: shortClientTag(sid),
+      date,
+      createdAt: now,
+      updatedAt: now,
+      hasMissing: false,
+      missingItems: [],
+      messages: []
+    };
+    customerChats.set(sid, th);
+  }
+  th.date = date;
+  th.updatedAt = now;
+  const cleanUser = String(userMsg || "").trim().slice(0, 400);
+  const cleanBot = String(botReply || "").trim().slice(0, 600);
+  const cleanMissing = missingItem && String(missingItem).toLowerCase() !== "null" ? String(missingItem).trim().slice(0, 60) : null;
+  if (cleanUser) th.messages.push({ role: "usr", text: cleanUser, at: now });
+  if (cleanBot) {
+    th.messages.push({
+      role: "bot",
+      text: cleanBot,
+      at: now,
+      products: Array.isArray(productNames) ? productNames.slice(0, 5) : [],
+      missingItem: cleanMissing
+    });
+  }
+  if (cleanMissing) {
+    th.hasMissing = true;
+    if (!th.missingItems.includes(cleanMissing)) th.missingItems.push(cleanMissing);
+  }
+  if (th.messages.length > MAX_MSGS_PER_SESSION) {
+    th.messages = th.messages.slice(-MAX_MSGS_PER_SESSION);
+  }
+  pruneCustomerChats();
+}
+function listCustomerChats({ filter = "", q = "" } = {}) {
+  pruneCustomerChats();
+  const { date: today } = bogotaParts();
+  const qNorm = String(q || "").trim().toLowerCase();
+  let list = Array.from(customerChats.values())
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  if (filter === "today") list = list.filter(t => t.date === today);
+  if (filter === "missing") list = list.filter(t => t.hasMissing);
+  if (qNorm) {
+    list = list.filter(t =>
+      t.id.toLowerCase().includes(qNorm) ||
+      t.messages.some(m => (m.text || "").toLowerCase().includes(qNorm)) ||
+      (t.missingItems || []).some(mi => mi.toLowerCase().includes(qNorm))
+    );
+  }
+  return list;
+}
+
 // Technical support / change request queue (protected with X-Admin-Key)
 const RADAR_WEBHOOK_URL = (process.env.RADAR_WEBHOOK_URL || "").trim();
 const RADAR_WEBHOOK_SECRET = (process.env.RADAR_WEBHOOK_SECRET || "").trim();
@@ -397,6 +482,26 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, config: storeConfig }, origin);
   }
 
+  if (req.method === "GET" && url.pathname === "/chats") {
+    const provided = String(req.headers["x-admin-key"] || "").trim();
+    if (ADMIN_SECRET && provided !== ADMIN_SECRET) {
+      return sendJson(res, 401, { error: "No autorizado" }, origin);
+    }
+    const filter = (url.searchParams.get("filter") || "").trim().toLowerCase();
+    const q = (url.searchParams.get("q") || "").trim();
+    const chats = listCustomerChats({ filter, q });
+    return sendJson(res, 200, { ok: true, count: chats.length, chats }, origin);
+  }
+
+  if (req.method === "DELETE" && url.pathname === "/chats") {
+    const provided = String(req.headers["x-admin-key"] || "").trim();
+    if (ADMIN_SECRET && provided !== ADMIN_SECRET) {
+      return sendJson(res, 401, { error: "No autorizado" }, origin);
+    }
+    customerChats.clear();
+    return sendJson(res, 200, { ok: true, cleared: true }, origin);
+  }
+
   if (req.method === "GET" && url.pathname === "/stats") {
     const provided = String(req.headers["x-admin-key"] || "").trim();
     if (ADMIN_SECRET && provided !== ADMIN_SECRET) {
@@ -489,12 +594,19 @@ const server = http.createServer(async (req, res) => {
       ].join("\n");
 
       const out = await callGemini(sys, history, message);
+      const replyStr = String(out.reply || "No pude generar respuesta.");
+      const pIds = Array.isArray(out.productIds)
+        ? out.productIds.slice(0, 6).map(Number).filter(n => !Number.isNaN(n))
+        : [];
+      const pNames = pIds.map(id => {
+        const hit = compact.find(c => Number(c.id) === id);
+        return hit ? hit.name : null;
+      }).filter(Boolean);
       if (out && out.missingItem) recordMissingItem(out.missingItem);
+      recordCustomerTurn(sessionId, message, replyStr, pNames, out ? out.missingItem : null);
       return sendJson(res, 200, {
-        reply: String(out.reply || "No pude generar respuesta."),
-        productIds: Array.isArray(out.productIds)
-          ? out.productIds.slice(0, 6).map(Number).filter(n => !Number.isNaN(n))
-          : [],
+        reply: replyStr,
+        productIds: pIds,
         _model: out._model
       }, origin);
     }

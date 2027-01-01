@@ -93,6 +93,27 @@
           </div>
           <div id="orders-list" style="display:flex;flex-direction:column;gap:10px;"></div>
         </div>
+
+        <div class="card" style="margin-top:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <h2 style="margin:0;font-size:16px;display:inline-flex;align-items:center;gap:6px;">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+              <span>Historial de consultas</span>
+            </h2>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="pill brand" id="chats-count">0</span>
+              <button type="button" class="btn sm" id="chats-refresh" style="padding:4px 9px;font-size:11px;">Actualizar</button>
+            </div>
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;">Chats anónimos de clientes con el asistente de la tienda (máx. 80 hilos · 14 días).</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center;">
+            <button type="button" class="chip active" data-ch-flt="all">Todas</button>
+            <button type="button" class="chip" data-ch-flt="today">Hoy</button>
+            <button type="button" class="chip" data-ch-flt="missing">Con faltante</button>
+          </div>
+          <input id="chats-search" class="input" style="margin-bottom:10px;" placeholder="Buscar pregunta, producto o cliente..." />
+          <div id="chats-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
       </section>
 
       <!-- TAB: INVENTARIO (TIENDA vs BODEGA + COSTOS) -->
@@ -317,6 +338,20 @@
     </div>
   </div>
 
+  <!-- Detalle de Consulta Cliente Modal -->
+  <div class="modal-bg" id="chat-detail-modal" role="dialog" aria-modal="true" style="z-index:76;">
+    <div class="sheet" style="max-height:86vh;">
+      <div class="sheet-hd">
+        <div>
+          <h3 id="chd-title" style="margin:0;">Consulta</h3>
+          <div id="chd-sub" style="font-size:11px;color:var(--muted);"></div>
+        </div>
+        <button type="button" class="x-btn" id="chd-close">&times;</button>
+      </div>
+      <div class="sheet-bd" id="chd-body" style="display:flex;flex-direction:column;gap:8px;overflow:auto;"></div>
+    </div>
+  </div>
+
   <!-- Ficha Detallada de Factura Modal -->
   <div class="modal-bg" id="inv-detail-modal" role="dialog" aria-modal="true" style="z-index:75;">
     <div class="sheet" style="max-height:88vh;">
@@ -444,7 +479,7 @@
     function goTab(tab) {
       ["pos", "orders", "inv", "stats", "cfg"].forEach(t => $("tab-" + t).classList.toggle("hide", t !== tab));
       document.querySelectorAll(".nav-it").forEach(el => el.classList.toggle("active", el.dataset.tab === tab));
-      if (tab === "orders") renderOrders();
+      if (tab === "orders") { renderOrders(); if (typeof loadCustomerChats === "function") loadCustomerChats(); }
       if (tab === "inv") renderInv();
       if (tab === "stats") {
         products = S.getProducts();
@@ -660,6 +695,113 @@
       toast(`Pago #${id} → ${ps}`);
       renderAll();
     };
+
+    // Historial de consultas de clientes (en Pedidos, solo lectura admin)
+    let chatsCache = [];
+    let chatsFilter = "all";
+    const escChat = s => String(s || "").replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+    function fmtBogotaShort(iso) {
+      try {
+        return new Date(iso).toLocaleString("es-CO", {
+          timeZone: "America/Bogota",
+          day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"
+        });
+      } catch { return ""; }
+    }
+    function renderCustomerChats() {
+      const box = $("chats-list");
+      const cnt = $("chats-count");
+      if (!box) return;
+      const q = norm(($("chats-search") && $("chats-search").value) || "");
+      const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+      let list = chatsCache.slice();
+      if (chatsFilter === "today") list = list.filter(t => t.date === todayKey);
+      if (chatsFilter === "missing") list = list.filter(t => t.hasMissing);
+      if (q) {
+        list = list.filter(t =>
+          norm(t.id).includes(q) ||
+          (t.messages || []).some(m => norm(m.text).includes(q)) ||
+          (t.missingItems || []).some(mi => norm(mi).includes(q))
+        );
+      }
+      if (cnt) cnt.textContent = String(list.length);
+      if (!list.length) {
+        box.innerHTML = `<div style="font-size:12.5px;color:var(--muted);text-align:center;padding:14px 6px;">Sin consultas registradas${q || chatsFilter !== "all" ? " con este filtro" : " aún"}.</div>`;
+        return;
+      }
+      box.innerHTML = list.map((t, idx) => {
+        const firstUsr = (t.messages || []).find(m => m.role === "usr");
+        const preview = firstUsr ? firstUsr.text : "Sin texto";
+        const msgCount = (t.messages || []).length;
+        const missingTag = t.hasMissing
+          ? `<span class="badge b-low" style="font-size:10px;padding:2px 6px;">Faltante: ${escChat((t.missingItems || [])[0] || "sí")}</span>`
+          : "";
+        return `<button type="button" class="card" style="text-align:left;cursor:pointer;padding:10px 12px;box-shadow:none;background:var(--surface-2);border:1px solid var(--line);display:flex;flex-direction:column;gap:4px;" onclick="window.openChatDetail(${idx}, ${JSON.stringify(t.id).replace(/"/g, '&quot;')})">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <b style="font-size:12.5px;">${escChat(t.id)}</b>
+            <span style="font-size:11px;color:var(--muted);">${escChat(fmtBogotaShort(t.updatedAt))} · ${msgCount} msj</span>
+          </div>
+          <div style="font-size:12px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escChat(preview)}</div>
+          ${missingTag ? `<div>${missingTag}</div>` : ""}
+        </button>`;
+      }).join("");
+    }
+    window.openChatDetail = (_, chatId) => {
+      const t = chatsCache.find(x => x.id === chatId);
+      if (!t) return;
+      $("chd-title").textContent = t.id;
+      $("chd-sub").textContent = `${fmtBogotaShort(t.updatedAt)} · ${(t.messages || []).length} mensajes`;
+      const body = $("chd-body");
+      body.innerHTML = (t.messages || []).map(m => {
+        const isUsr = m.role === "usr";
+        const prods = Array.isArray(m.products) && m.products.length
+          ? `<div style="font-size:10.5px;margin-top:4px;opacity:.8;">Productos sugeridos: ${m.products.map(escChat).join(", ")}</div>`
+          : "";
+        const miss = m.missingItem
+          ? `<div style="font-size:10.5px;margin-top:4px;color:var(--amber);font-weight:700;">Pedido no disponible: ${escChat(m.missingItem)}</div>`
+          : "";
+        return `<div class="msg ${isUsr ? "usr" : "bot"}" style="max-width:92%;">
+          <div>${escChat(m.text)}</div>
+          ${prods}${miss}
+          <div style="font-size:9.5px;opacity:.6;margin-top:3px;">${escChat(fmtBogotaShort(m.at))}</div>
+        </div>`;
+      }).join("") || `<div style="font-size:12px;color:var(--muted);">Sin mensajes.</div>`;
+      $("chat-detail-modal").classList.add("open");
+    };
+    async function loadCustomerChats() {
+      const box = $("chats-list");
+      const api = S.getChatApiUrl ? S.getChatApiUrl() : "";
+      if (!api) {
+        if (box) box.innerHTML = `<div style="font-size:12px;color:var(--muted);text-align:center;padding:12px;">Sin servidor de chat configurado.</div>`;
+        return;
+      }
+      if (box && !chatsCache.length) box.innerHTML = `<div style="font-size:12px;color:var(--muted);text-align:center;padding:12px;">Cargando consultas...</div>`;
+      const key = localStorage.getItem("bj_v2_admin_secret") || sessionStorage.getItem("bj_v2_session_pin") || (sessionStorage.getItem(AUTH_KEY) === "1" ? DEMO_PIN : "");
+      try {
+        const res = await fetch(api + "/chats", { headers: { "X-Admin-Key": key } });
+        if (res.status === 404) {
+          if (box) box.innerHTML = `<div style="font-size:12px;color:var(--muted);text-align:center;padding:12px;">El historial estará disponible en cuanto se redespliegue el servidor del chat.</div>`;
+          return;
+        }
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        chatsCache = Array.isArray(data.chats) ? data.chats : [];
+        renderCustomerChats();
+      } catch (e) {
+        if (box) box.innerHTML = `<div style="font-size:12px;color:var(--muted);text-align:center;padding:12px;">No se pudo cargar el historial (${escChat(e.message || e)}).</div>`;
+      }
+    }
+    if ($("chats-refresh")) $("chats-refresh").onclick = loadCustomerChats;
+    if ($("chats-search")) $("chats-search").oninput = renderCustomerChats;
+    document.querySelectorAll("[data-ch-flt]").forEach(btn => {
+      btn.onclick = () => {
+        chatsFilter = btn.dataset.chFlt || "all";
+        document.querySelectorAll("[data-ch-flt]").forEach(b => b.classList.toggle("active", b === btn));
+        renderCustomerChats();
+      };
+    });
+    if ($("chd-close")) $("chd-close").onclick = () => $("chat-detail-modal").classList.remove("open");
+    if ($("chat-detail-modal")) $("chat-detail-modal").onclick = e => { if (e.target === $("chat-detail-modal")) $("chat-detail-modal").classList.remove("open"); };
 
     // Inventory (with internal cost, margin, bodega vs tienda)
     function renderInv() {

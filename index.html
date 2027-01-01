@@ -217,11 +217,19 @@
     }
     document.querySelectorAll(".nav-it").forEach(el => el.onclick = () => goTab(el.dataset.tab));
 
-    // Categories
+    // Categories (clean stroke SVG icons, no emojis)
+    const CAT_ICONS = {
+      "Todas": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+      "Maquillaje": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8L4.3 10.7l5.8 1.9L12 18.4l1.9-5.8 5.8-1.9-5.8-1.9z"/><path d="M19 3v4"/><path d="M21 5h-4"/></svg>',
+      "Skincare": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.7S5 10.1 5 14.5a7 7 0 0 0 14 0C19 10.1 12 2.7 12 2.7z"/></svg>',
+      "Accesorios": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
+      "Cuidado Personal": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12.6 12 20l-7.5-7.4A5 5 0 1 1 12 6a5 5 0 1 1 7.5 6.6z"/></svg>'
+    };
+    const DEF_CAT_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>';
     function renderCats() {
       const cats = ["Todas", ...new Set(products.map(p => p.cat))];
       $("cat-chips").innerHTML = cats.map(c =>
-        `<button type="button" class="chip${c === activeCat ? " active" : ""}" data-cat="${c}">${c}</button>`
+        `<button type="button" class="chip${c === activeCat ? " active" : ""}" data-cat="${c}" style="display:inline-flex;align-items:center;gap:5px;">${CAT_ICONS[c] || DEF_CAT_ICON}<span>${c}</span></button>`
       ).join("");
       $("cat-chips").querySelectorAll(".chip").forEach(ch => {
         ch.onclick = () => { activeCat = ch.dataset.cat; renderCats(); renderShop(); };
