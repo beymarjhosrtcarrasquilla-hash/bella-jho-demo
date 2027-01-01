@@ -39,7 +39,6 @@
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11.5px;color:var(--muted);">
           <span id="shop-count">Cargando catálogo...</span>
-          <button type="button" class="pill" id="toggle-nophoto">+ Sin foto</button>
         </div>
       </div>
       <div class="cat-hero" id="cat-hero" aria-label="Categorías principales"></div>
@@ -286,10 +285,8 @@
 
     function renderShop() {
       const nq = norm(query);
-      const noPhotoCount = products.filter(p => !p.img).length;
-      $("toggle-nophoto").textContent = showNoPhoto ? `Ocultar sin foto (${noPhotoCount})` : `+ Sin foto (${noPhotoCount})`;
       const list = products.filter(p => {
-        if (!showNoPhoto && !p.img) return false;
+        if (!p.img) return false;
         if (activeCat !== "Todas" && p.cat !== activeCat) return false;
         if (nq && !norm(p.name + " " + p.code + " " + p.cat + " " + (p.brand || "")).includes(nq)) return false;
         return true;
@@ -326,7 +323,6 @@
     }
 
     $("q-search").oninput = e => { query = e.target.value; renderShop(); };
-    $("toggle-nophoto").onclick = () => { showNoPhoto = !showNoPhoto; renderShop(); };
 
     // Swipeable Ficha de compra
     function updatePmDots(idx) {
