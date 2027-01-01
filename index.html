@@ -9,7 +9,7 @@
   <meta property="og:description" content="Maquillaje, skincare y accesorios. Pide directo al 318 885 17 11." />
   <meta property="og:image" content="assets/bella_jho_banner.jpg" />
   <link rel="icon" type="image/png" href="assets/favicon.png" />
-  <link rel="stylesheet" href="assets/shared.css?v=6" />
+  <link rel="stylesheet" href="assets/shared.css?v=7" />
 </head>
 <body>
   <header class="topbar" style="min-height:68px;">
@@ -43,6 +43,7 @@
           <button type="button" class="pill" id="toggle-nophoto">+ Sin foto</button>
         </div>
       </div>
+      <div class="cat-hero" id="cat-hero" aria-label="Categorías principales"></div>
       <div class="p-grid" id="shop-grid"></div>
     </section>
 
@@ -220,12 +221,37 @@
     // Categories (clean stroke SVG icons, no emojis)
     const CAT_ICONS = {
       "Todas": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
-      "Maquillaje": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8L4.3 10.7l5.8 1.9L12 18.4l1.9-5.8 5.8-1.9-5.8-1.9z"/><path d="M19 3v4"/><path d="M21 5h-4"/></svg>',
-      "Skincare": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.7S5 10.1 5 14.5a7 7 0 0 0 14 0C19 10.1 12 2.7 12 2.7z"/></svg>',
+      "Maquillaje": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 6.88 17.25c1.12-1.08.62-3.25-1.08-3.25H16a2 2 0 0 1-2-2v-.5a2 2 0 0 1 2-2h1.5A4.5 4.5 0 0 0 12 2Z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="10.5" cy="6.8" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>',
+      "Skincare": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.7S5 10.1 5 14.5a7 7 0 0 0 14 0C19 10.1 12 2.7 12 2.7z"/><path d="M9.5 15.2a3 3 0 0 0 3 2.3"/></svg>',
       "Accesorios": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
       "Cuidado Personal": '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12.6 12 20l-7.5-7.4A5 5 0 1 1 12 6a5 5 0 1 1 7.5 6.6z"/></svg>'
     };
     const DEF_CAT_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>';
+    function renderCatHero() {
+      const hero = $("cat-hero");
+      if (!hero) return;
+      const order = ["Maquillaje", "Skincare", "Accesorios", "Cuidado Personal"];
+      const counts = {};
+      products.forEach(p => { counts[p.cat] = (counts[p.cat] || 0) + 1; });
+      const cats = order.filter(c => counts[c] > 0);
+      Object.keys(counts).forEach(c => { if (!cats.includes(c)) cats.push(c); });
+      hero.innerHTML = cats.map(c =>
+        `<button type="button" class="cat-tile${c === activeCat ? " active" : ""}" data-cat="${c}">` +
+          `<div class="ct-ic">${CAT_ICONS[c] || DEF_CAT_ICON}</div>` +
+          `<b>${c}</b>` +
+          `<span>${counts[c]} ${counts[c] === 1 ? "producto" : "productos"}</span>` +
+        `</button>`
+      ).join("");
+      hero.querySelectorAll(".cat-tile").forEach(btn => {
+        btn.onclick = () => {
+          activeCat = activeCat === btn.dataset.cat ? "Todas" : btn.dataset.cat;
+          renderCats();
+          renderShop();
+          const grid = $("shop-grid");
+          if (grid && activeCat !== "Todas") grid.scrollIntoView({ behavior: "smooth", block: "start" });
+        };
+      });
+    }
     function renderCats() {
       const cats = ["Todas", ...new Set(products.map(p => p.cat))];
       $("cat-chips").innerHTML = cats.map(c =>
@@ -234,6 +260,7 @@
       $("cat-chips").querySelectorAll(".chip").forEach(ch => {
         ch.onclick = () => { activeCat = ch.dataset.cat; renderCats(); renderShop(); };
       });
+      renderCatHero();
     }
 
     function stockBadge(p) {
