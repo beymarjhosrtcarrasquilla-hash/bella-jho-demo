@@ -786,16 +786,12 @@
       body.innerHTML = (t.messages || []).map(m => {
         const isUsr = m.role === "usr";
         const prods = Array.isArray(m.products) && m.products.length
-          ? `<div style="font-size:10.5px;margin-top:4px;opacity:.8;">Productos sugeridos: ${m.products.map(escChat).join(", ")}</div>`
+          ? `<div style="font-size:10.5px;margin-top:5px;padding-top:4px;border-top:1px solid ${isUsr ? "rgba(255,255,255,.2)" : "var(--line)"};opacity:.85;">Productos sugeridos: ${m.products.map(escChat).join(", ")}</div>`
           : "";
         const miss = m.missingItem
-          ? `<div style="font-size:10.5px;margin-top:4px;color:var(--amber);font-weight:700;">Pedido no disponible: ${escChat(m.missingItem)}</div>`
+          ? `<div style="font-size:10.5px;margin-top:5px;color:${isUsr ? "#fde68a" : "var(--amber)"};font-weight:700;">Pedido no disponible: ${escChat(m.missingItem)}</div>`
           : "";
-        return `<div class="msg ${isUsr ? "usr" : "bot"}" style="max-width:92%;">
-          <div>${escChat(m.text)}</div>
-          ${prods}${miss}
-          <div style="font-size:9.5px;opacity:.6;margin-top:3px;">${escChat(fmtBogotaShort(m.at))}</div>
-        </div>`;
+        return `<div class="msg ${isUsr ? "usr" : "bot"}" style="max-width:88%;white-space:normal;padding:9px 12px;gap:0;"><div style="white-space:pre-line;line-height:1.38;">${escChat(m.text)}</div>${prods}${miss}<div style="font-size:9.5px;opacity:.65;margin-top:4px;text-align:${isUsr ? "right" : "left"};">${escChat(fmtBogotaShort(m.at))}</div></div>`;
       }).join("") || `<div style="font-size:12px;color:var(--muted);">Sin mensajes.</div>`;
       $("chat-detail-modal").classList.add("open");
     };
