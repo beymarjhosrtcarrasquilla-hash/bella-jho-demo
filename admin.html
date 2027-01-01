@@ -6,7 +6,7 @@
   <title>Bellajho — Portal Administrador</title>
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/png" href="assets/favicon.png" />
-  <link rel="stylesheet" href="assets/shared.css?v=5" />
+  <link rel="stylesheet" href="assets/shared.css?v=6" />
 </head>
 <body>
   <!-- LOGIN GATE -->
@@ -32,10 +32,10 @@
   <!-- APP SHELL -->
   <div id="admin-app" class="hide">
     <header class="topbar">
-      <div class="brand">
-        <img src="assets/bella_jho_cloud.png" alt="Bellajho" />
-        <div class="brand-txt">
-          <b>Bellajho · Admin</b>
+      <div class="brand" style="gap:10px;align-items:center;">
+        <img src="assets/bella_jho_cloud.png" alt="Bellajho" style="height:42px;width:auto;max-width:160px;object-fit:contain;" />
+        <div class="brand-txt" style="display:flex;flex-direction:column;justify-content:center;">
+          <b style="font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);">Portal Admin</b>
           <span class="mono" id="live-clock">--:--</span>
         </div>
       </div>
@@ -44,7 +44,7 @@
         <button type="button" class="btn icon" id="share-btn" title="Compartir tienda" aria-label="Compartir tienda">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
         </button>
-        <button type="button" class="btn icon" id="theme-btn" title="Cambiar tema">🌙</button>
+        <button type="button" class="btn icon" id="theme-btn" title="Cambiar tema"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
       </div>
     </header>
 
@@ -56,15 +56,15 @@
           <div class="card">
             <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center;">
               <input id="pos-search" class="input" style="flex:1;min-width:0;" placeholder="Buscar producto o SKU para cobrar..." />
-              <button type="button" class="btn sm" id="scan-btn" title="Buscar por cámara o código" aria-label="Buscar por cámara" style="height:40px;width:40px;padding:0;flex-shrink:0;">📷</button>
-              <button type="button" class="btn primary sm" id="pos-voice-btn" title="Facturar por voz con el asistente" aria-label="Facturar por voz" style="height:40px;padding:0 12px;flex-shrink:0;white-space:nowrap;">🎤 Voz</button>
+              <button type="button" class="btn sm" id="scan-btn" title="Buscar por cámara o código" aria-label="Buscar por cámara" style="height:40px;width:40px;padding:0;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg></button>
+              <button type="button" class="btn primary sm" id="pos-voice-btn" title="Facturar por voz con el asistente" aria-label="Facturar por voz" style="height:40px;padding:0 12px;flex-shrink:0;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg><span>Voz</span></button>
             </div>
             <div id="pos-grid-count" style="font-size:11px;color:var(--muted);margin-bottom:8px;"></div>
             <div class="p-grid" id="pos-grid"></div>
           </div>
           <div class="card" style="position:sticky;bottom:calc(var(--nav-h) + 8px);z-index:20;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;">
-              <b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🧾 Venta actual (<span id="pos-count">0</span>)</b>
+              <b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v18l2.5-1.5L9 21l3-1.5L15 21l2.5-1.5L20 21V3l-2.5 1.5L15 3l-3 1.5L9 3 6.5 4.5z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="14" y2="13"/></svg> Venta actual (<span id="pos-count">0</span>)</b>
               <div style="display:flex;gap:5px;flex-shrink:0;">
                 <button type="button" class="btn sm hide" id="pos-expand-btn" style="padding:4px 8px;font-size:11px;">Ver todos ▾</button>
                 <button type="button" class="btn rose sm" id="pos-clear" style="padding:4px 9px;font-size:11px;">Limpiar</button>
@@ -88,7 +88,7 @@
       <section id="tab-orders" class="hide">
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <h2 style="margin:0;font-size:17px;">📦 Pedidos Web</h2>
+            <h2 style="margin:0;font-size:17px;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg> Pedidos Web</h2>
             <span class="pill brand" id="orders-summary">0 pedidos</span>
           </div>
           <div id="orders-list" style="display:flex;flex-direction:column;gap:10px;"></div>
@@ -152,7 +152,7 @@
       <section id="tab-stats" class="hide">
         <div class="card" style="margin-bottom:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <h2 style="margin:0;font-size:16.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📈 Estadísticas</h2>
+            <h2 style="margin:0;font-size:16.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 4 3 5-6"/></svg> Estadísticas</h2>
             <select id="stats-mode-select" aria-label="Periodo de estadísticas" style="width:auto;min-width:118px;padding:6px 10px;font-size:12.5px;font-weight:700;flex-shrink:0;">
               <option value="1">Día</option>
               <option value="week">Semana</option>
@@ -172,13 +172,13 @@
               <button type="button" class="btn sm" id="stats-week-next">Sig. ›</button>
             </div>
             <div id="stats-cal-row" style="display:flex;align-items:center;justify-content:center;gap:8px;padding-top:6px;border-top:1px dashed var(--line);">
-              <label for="stats-cal-date" id="stats-cal-label" style="font-size:11px;font-weight:700;color:var(--muted);">📅 Ir a fecha:</label>
+              <label for="stats-cal-date" id="stats-cal-label" style="font-size:11px;font-weight:700;color:var(--muted);"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> Ir a fecha:</label>
               <input type="date" id="stats-cal-date" class="input" style="padding:4px 8px;font-size:12px;width:auto;min-width:140px;" />
               <input type="month" id="stats-cal-month" class="input hide" style="padding:4px 8px;font-size:12px;width:auto;min-width:140px;" />
             </div>
           </div>
           <div id="stats-all-bar" class="hide" style="margin-top:10px;padding:8px 10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);text-align:center;">
-            <div style="font-size:12px;font-weight:800;">📚 Todo el historial registrado</div>
+            <div style="font-size:12px;font-weight:800;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg> Todo el historial registrado</div>
             <div id="stats-all-sub" style="font-size:11px;color:var(--muted);margin-top:2px;"></div>
           </div>
           <div id="stats-custom-bar" class="hide" style="margin-top:10px;padding:8px 10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
@@ -195,15 +195,15 @@
         </div>
         <div class="card" style="margin-bottom:12px;overflow:hidden;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
-            <h3 style="margin:0;font-size:14.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📉 Tendencia: Real vs. Proyección</h3>
+            <h3 style="margin:0;font-size:14.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 4 3 5-6"/></svg> Tendencia: Real vs. Proyección</h3>
             <span class="pill brand" id="stats-trend-badge" style="font-size:11px;flex-shrink:0;">Pico: $0</span>
           </div>
           <div id="stats-chart" style="width:100%;"></div>
         </div>
         <div class="card" style="margin-bottom:12px;overflow:hidden;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
-            <h3 style="margin:0;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🧠 Pulso y Reposición</h3>
-            <button type="button" class="btn sm" id="stats-copy-restock" style="font-size:11px;padding:4px 9px;flex-shrink:0;white-space:nowrap;">📋 Copiar lista</button>
+            <h3 style="margin:0;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8L4.3 10.7l5.8 1.9L12 18.4l1.9-5.8 5.8-1.9-5.8-1.9z"/></svg> Pulso y Reposición</h3>
+            <button type="button" class="btn sm" id="stats-copy-restock" style="font-size:11px;padding:4px 9px;flex-shrink:0;white-space:nowrap;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copiar lista</button>
           </div>
           <div id="stats-intel-box" style="display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;"></div>
         </div>
@@ -213,7 +213,7 @@
         </div>
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <h3 style="margin:0;font-size:14.5px;">🧾 Historial de Facturas y Ventas</h3>
+            <h3 style="margin:0;font-size:14.5px;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v18l2.5-1.5L9 21l3-1.5L15 21l2.5-1.5L20 21V3l-2.5 1.5L15 3l-3 1.5L9 3 6.5 4.5z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="14" y2="13"/></svg> Historial de Facturas y Ventas</h3>
             <span class="pill brand" id="stats-hist-count">0</span>
           </div>
           <div id="stats-history" style="display:flex;flex-direction:column;gap:8px;"></div>
@@ -233,12 +233,12 @@
             <span class="pill amber" id="ai-pill">Local</span>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn primary sm" id="export-csv" style="flex:1;">⬇️ Exportar CSV</button>
+            <button type="button" class="btn primary sm" id="export-csv" style="flex:1;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Exportar CSV</button>
             <button type="button" class="btn rose sm" id="logout-btn" style="flex:1;">Cerrar sesión</button>
           </div>
         </div>
         <div class="card" style="margin-bottom:12px;display:flex;flex-direction:column;gap:8px;">
-          <h3 style="margin:0;font-size:15px;">🏪 Datos de la tienda y reglas IA</h3>
+          <h3 style="margin:0;font-size:15px;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 4.4-4.4A2 2 0 0 1 7.8 2h8.4a2 2 0 0 1 1.4.6L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M2 7h20"/></svg> Datos de la tienda y reglas IA</h3>
           <div style="font-size:11.5px;color:var(--muted);">También puedes pedirle estos cambios al asistente por texto o voz.</div>
           <label style="font-size:11.5px;font-weight:700;color:var(--muted);">Teléfono / WhatsApp
             <input id="cfg-wa" class="input" style="margin-top:3px;" placeholder="Ej: 318 885 17 11" />
@@ -258,7 +258,7 @@
           <label style="font-size:11.5px;font-weight:700;color:var(--muted);">Preferencias para el asistente admin
             <textarea id="cfg-admin-note" class="input" rows="2" style="margin-top:3px;resize:vertical;" placeholder="Ej: Respuestas cortas y directas. Prioriza avisar si algo baja de 3 unidades."></textarea>
           </label>
-          <button type="button" class="btn primary sm" id="cfg-store-save">💾 Guardar tienda e IA</button>
+          <button type="button" class="btn primary sm" id="cfg-store-save"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Guardar tienda e IA</button>
         </div>
         <details class="card" style="padding:10px 14px;">
           <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--muted);">Opciones avanzadas</summary>
@@ -286,12 +286,12 @@
     <div id="adm-call-bar" class="hide call-pill-pulse" title="Arrastra para mover" style="position:fixed;right:12px;top:68px;z-index:55;display:inline-flex;align-items:center;gap:6px;padding:6px 8px;border-radius:999px;background:linear-gradient(135deg,#0d9488,#5b21b6);color:#fff;font-size:11.5px;font-weight:700;touch-action:none;user-select:none;cursor:grab;width:max-content;max-width:calc(100vw - 24px);">
       <span class="call-wave" aria-hidden="true" style="padding:0 2px;"><i></i><i></i><i></i><i></i></span>
       <span id="adm-call-bar-txt" class="hide">En llamada</span>
-      <button type="button" id="adm-call-open" title="Abrir chat" aria-label="Abrir chat" style="width:28px;height:28px;padding:0;border-radius:999px;background:rgba(255,255,255,.22);border:0;color:#fff;font-size:13px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">💬</button>
-      <button type="button" id="adm-call-hang" title="Colgar llamada" aria-label="Colgar llamada" style="width:28px;height:28px;padding:0;border-radius:999px;background:#e11d48;border:0;color:#fff;font-size:12px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">⏹</button>
+      <button type="button" id="adm-call-open" title="Abrir chat" aria-label="Abrir chat" style="width:28px;height:28px;padding:0;border-radius:999px;background:rgba(255,255,255,.22);border:0;color:#fff;font-size:13px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></button>
+      <button type="button" id="adm-call-hang" title="Colgar llamada" aria-label="Colgar llamada" style="width:28px;height:28px;padding:0;border-radius:999px;background:#e11d48;border:0;color:#fff;font-size:12px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg></button>
     </div>
 
     <!-- Admin Assistant FAB -->
-    <button type="button" class="chat-fab" id="adm-fab">🤖 Asistente</button>
+    <button type="button" class="chat-fab" id="adm-fab" aria-label="Asistente"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12.5a7.5 7.5 0 0 1-10.9 6.7L4 20.5l1.3-4.2A7.5 7.5 0 1 1 20 12.5z"/><path d="M12 8.2l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" fill="currentColor" stroke="none"/></svg></button>
 
     <!-- Bottom Nav -->
     <nav class="bottom-nav">
@@ -308,7 +308,7 @@
     <div class="sheet" style="max-height:86vh;">
       <div class="sheet-hd">
         <div>
-          <h3>🤖 Asistente Administrador</h3>
+          <h3 style="display:flex;align-items:center;gap:7px;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12.5a7.5 7.5 0 0 1-10.9 6.7L4 20.5l1.3-4.2A7.5 7.5 0 1 1 20 12.5z"/><path d="M12 8.2l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" fill="currentColor" stroke="none"/></svg><span>Asistente Administrador</span></h3>
           <div id="adm-sub" style="font-size:11px;color:var(--muted);">Inventario real, márgenes, bodega y caja</div>
         </div>
         <button type="button" class="x-btn" id="adm-close">&times;</button>
@@ -322,7 +322,7 @@
           <button type="button" class="chip" data-q="Pasa 5 Karité Rose de bodega a tienda">Transferir 5</button>
         </div>
         <div id="adm-draft-bar" class="hide" style="margin-bottom:8px;padding:8px 10px;border-radius:12px;border:1px solid var(--brand-2);background:var(--brand-soft);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;">
-          <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><b id="adm-draft-title">🧾 FAC</b> <span id="adm-draft-meta" style="color:var(--muted);"></span></div>
+          <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><b id="adm-draft-title"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v18l2.5-1.5L9 21l3-1.5L15 21l2.5-1.5L20 21V3l-2.5 1.5L15 3l-3 1.5L9 3 6.5 4.5z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="14" y2="13"/></svg> FAC</b> <span id="adm-draft-meta" style="color:var(--muted);"></span></div>
           <div style="display:flex;gap:5px;flex-shrink:0;">
             <button type="button" class="btn teal sm" id="adm-draft-save" style="padding:4px 9px;font-size:11px;">Cobrar</button>
             <button type="button" class="btn rose sm" id="adm-draft-cancel" style="padding:4px 8px;font-size:11px;" title="Cancelar factura">×</button>
@@ -332,8 +332,8 @@
       </div>
       <form class="chat-foot" id="adm-form">
         <input class="input" id="adm-input" style="flex:1;min-width:0;" placeholder="Ej: ¿qué falta en vitrina? o pasa 5 Karité..." autocomplete="off" />
-        <button type="button" class="btn sm" id="adm-call" title="Charla continua por voz" aria-label="Charla continua por voz" style="width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;border-radius:10px;">🎧</button>
-        <button type="button" class="btn sm" id="adm-mic" title="Dictar un mensaje" aria-label="Dictar por voz" style="width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;border-radius:10px;">🎤</button>
+        <button type="button" class="btn sm" id="adm-call" title="Charla continua por voz" aria-label="Charla continua por voz" style="width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;border-radius:10px;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></button>
+        <button type="button" class="btn sm" id="adm-mic" title="Dictar un mensaje" aria-label="Dictar por voz" style="width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;border-radius:10px;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg></button>
         <button type="submit" class="btn primary sm" style="height:38px;flex-shrink:0;">Enviar</button>
       </form>
     </div>
@@ -358,7 +358,7 @@
     <div class="sheet" style="max-height:88vh;">
       <div class="sheet-hd">
         <div>
-          <h3 id="invd-title" class="mono">🧾 Factura</h3>
+          <h3 id="invd-title" class="mono">Factura</h3>
           <div id="invd-sub" style="font-size:11px;color:var(--muted);"></div>
         </div>
         <button type="button" class="x-btn" id="invd-close">&times;</button>
@@ -372,7 +372,7 @@
     <div class="sheet" style="max-height:90vh;">
       <div class="sheet-hd">
         <div>
-          <h3 id="pe-title">📦 Producto</h3>
+          <h3 id="pe-title">Producto</h3>
           <div id="pe-sub" style="font-size:11px;color:var(--muted);"></div>
         </div>
         <button type="button" class="x-btn" id="pe-close">&times;</button>
@@ -385,7 +385,7 @@
   <div class="modal-bg" id="cam-modal" role="dialog" aria-modal="true">
     <div class="sheet">
       <div class="sheet-hd">
-        <h3>📷 Buscar por código</h3>
+        <h3 style="display:flex;align-items:center;gap:7px;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg><span>Buscar por código</span></h3>
         <button type="button" class="x-btn" id="cam-close">&times;</button>
       </div>
       <div class="sheet-bd" style="display:flex;flex-direction:column;gap:10px;">
@@ -450,7 +450,7 @@
     setInterval(tickClock, 30000);
 
     // Theme
-    function syncTheme() { $("theme-btn").textContent = S.getTheme() === "dark" ? "☀️" : "🌙"; }
+    function syncTheme() { $("theme-btn").innerHTML = S.getTheme() === "dark" ? '<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>' : '<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'; }
     syncTheme();
     $("theme-btn").onclick = () => { S.applyTheme(S.getTheme() === "dark" ? "light" : "dark"); syncTheme(); };
 
@@ -535,7 +535,7 @@
       $("pos-grid").innerHTML = list.map(p => `
         <button type="button" class="p-card" style="text-align:left;cursor:pointer;" onclick="admPosAdd(${p.id})" ${p.stock<=0?"disabled":""}>
           <div style="width:100%;height:70px;border-radius:10px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;">
-            ${p.img ? `<img src="${p.img}" alt="${p.name}" loading="lazy" style="width:100%;height:100%;object-fit:contain;padding:3px;" />` : `<span style="font-size:22px;">💄</span>`}
+            ${p.img ? `<img src="${p.img}" alt="${p.name}" loading="lazy" style="width:100%;height:100%;object-fit:contain;padding:3px;" />` : `<span style="opacity:.35;display:inline-flex;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>`}
           </div>
           <div style="font-size:11px;font-weight:800;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.4em;">${p.name}</div>
           <div style="display:flex;justify-content:space-between;width:100%;font-size:12px;">
@@ -648,7 +648,7 @@
       if (invId) {
         document.querySelectorAll(`[data-invoice-btn="${invId}"]`).forEach(btn => {
           btn.disabled = true;
-          btn.textContent = `✓ ${invId} Confirmada`;
+          btn.textContent = `${invId} Confirmada`;
         });
       }
       toast(`Venta registrada${invId ? " (" + invId + ")" : ""}: ${cop(total)} (${payment})`);
@@ -761,7 +761,7 @@
         const preview = (t.isActive && lastMsg ? lastMsg.text : (firstUsr ? firstUsr.text : "Sin texto"));
         const msgCount = (t.messages || []).length;
         const liveTag = t.isActive
-          ? `<span class="badge b-ok" style="font-size:10px;padding:2px 6px;">● En vivo</span>`
+          ? `<span class="badge b-ok" style="font-size:10px;padding:2px 6px;"><span class="dot-live"></span> En vivo</span>`
           : "";
         const missingTag = t.hasMissing
           ? `<span class="badge b-low" style="font-size:10px;padding:2px 6px;">Faltante: ${escChat((t.missingItems || [])[0] || "sí")}</span>`
@@ -869,7 +869,7 @@
           <td>
             <div style="display:flex;align-items:center;gap:8px;min-width:170px;">
               <div style="width:40px;height:40px;flex-shrink:0;border-radius:9px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;">
-                ${p.img ? `<img src="${p.img}" alt="${p.name}" loading="lazy" style="width:100%;height:100%;object-fit:contain;padding:2px;" />` : `<span style="font-size:16px;">💄</span>`}
+                ${p.img ? `<img src="${p.img}" alt="${p.name}" loading="lazy" style="width:100%;height:100%;object-fit:contain;padding:2px;" />` : `<span style="opacity:.35;display:inline-flex;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>`}
               </div>
               <div style="min-width:0;"><b>${p.name}</b>${p.visible===false?` <span class="badge b-out" style="font-size:9.5px;padding:1px 6px;">Oculto</span>`:""}<div class="mono" style="font-size:10.5px;color:var(--muted);">${p.code} · <span style="color:var(--brand);font-weight:700;">Ver ficha</span></div></div>
             </div>
@@ -908,13 +908,13 @@
       const isVis = p.visible !== false;
       const it = internal[String(p.id)] || { cost: 0, bodega: 0, supplier: "" };
       const margin = (p.price > 0 && it.cost > 0) ? Math.round(((p.price - it.cost) / p.price) * 100) + "%" : "—";
-      $("pe-title").textContent = editMode ? `✏️ Editar producto` : p.name;
+      $("pe-title").textContent = editMode ? "Editar producto" : p.name;
       $("pe-sub").textContent = `${p.code || ("ID " + p.id)} · ${p.cat || "General"} · ${isVis ? "Visible en tienda" : "Oculto en tienda"}`;
 
       if (!editMode) {
         $("pe-body").innerHTML =
           `<div style="width:100%;height:190px;border-radius:14px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;">
-            ${p.img ? `<img src="${p.img}" alt="${p.name}" style="width:100%;height:100%;object-fit:contain;padding:10px;" />` : `<span style="font-size:46px;">💄</span>`}
+            ${p.img ? `<img src="${p.img}" alt="${p.name}" style="width:100%;height:100%;object-fit:contain;padding:10px;" />` : `<span style="font-size:46px;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>`}
           </div>` +
           `<div class="kpi-grid">
             <div class="kpi"><div class="l">Precio venta</div><div class="v" style="color:var(--brand);font-size:17px;">${p.price>0?cop(p.price):"Pend."}</div></div>
@@ -923,11 +923,11 @@
             <div class="kpi"><div class="l">Bodega</div><div class="v" style="font-size:17px;">${it.bodega||0} u.</div></div>
           </div>` +
           (p.desc ? `<div style="font-size:12.5px;color:var(--muted);padding:6px 2px;">${p.desc}</div>` : "") +
-          `<button type="button" class="btn ${isVis?"":"ok"} sm" onclick="toggleProdVisible(${p.id})">${isVis ? "🙈 Ocultar en la tienda" : "👁️ Mostrar en la tienda"}</button>` +
+          `<button type="button" class="btn ${isVis?"":"ok"} sm" onclick="toggleProdVisible(${p.id})">${isVis ? "Ocultar en la tienda" : "Mostrar en la tienda"}</button>` +
           `<div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn primary sm" style="flex:1;" onclick="openProdDetail(${p.id}, true)">✏️ Editar</button>
+            <button type="button" class="btn primary sm" style="flex:1;" onclick="openProdDetail(${p.id}, true)"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg> Editar</button>
             <button type="button" class="btn teal sm" onclick="admMove(${p.id},5);openProdDetail(${p.id},false);" ${(it.bodega||0)<=0?"disabled":""}>+5 → Vitrina</button>
-            <button type="button" class="btn rose sm" style="flex:1;" onclick="deleteProdEntry(${p.id})">🗑️ Eliminar</button>
+            <button type="button" class="btn rose sm" style="flex:1;" onclick="deleteProdEntry(${p.id})"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg> Eliminar</button>
           </div>`;
         $("prod-edit-modal").classList.add("open");
         return;
@@ -957,7 +957,7 @@
         </div>
         <div style="display:flex;gap:8px;margin-top:4px;">
           <button type="button" class="btn sm" style="flex:1;" onclick="openProdDetail(${p.id}, false)">Cancelar</button>
-          <button type="button" class="btn primary sm" style="flex:1;" id="pe-save">💾 Guardar cambios</button>
+          <button type="button" class="btn primary sm" style="flex:1;" id="pe-save"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Guardar cambios</button>
         </div>`;
       $("pe-save").onclick = () => {
         const name = $("pe-name").value.trim() || p.name;
@@ -1067,7 +1067,7 @@
         $("stats-week-sub").textContent = statsDayOffset === 0
           ? "Hoy"
           : (statsDayOffset === -1 ? "Ayer" : (statsDayOffset === 1 ? "Mañana" : (statsDayOffset < 0 ? `Hace ${Math.abs(statsDayOffset)} días` : `En ${statsDayOffset} días`)));
-        if (calLabel) { calLabel.textContent = "📅 Ir al día:"; calLabel.htmlFor = "stats-cal-date"; }
+        if (calLabel) { calLabel.textContent = "Ir al día:"; calLabel.htmlFor = "stats-cal-date"; }
         if (calDate) calDate.value = fmtYmd(start);
       } else if (statsMode === "week") {
         const { start, end } = getWeekBounds(statsWeekOffset);
@@ -1075,7 +1075,7 @@
         const wkName = getWeekOfMonthLabel(start);
         const rel = statsWeekOffset === 0 ? "Esta semana" : (statsWeekOffset === -1 ? "Semana anterior" : (statsWeekOffset === 1 ? "Próxima semana" : (statsWeekOffset < 0 ? `Hace ${Math.abs(statsWeekOffset)} sem.` : `En ${statsWeekOffset} sem.`)));
         $("stats-week-sub").textContent = `${wkName} · ${rel}`;
-        if (calLabel) { calLabel.textContent = "📅 Semana de:"; calLabel.htmlFor = "stats-cal-date"; }
+        if (calLabel) { calLabel.textContent = "Semana de:"; calLabel.htmlFor = "stats-cal-date"; }
         if (calDate) calDate.value = fmtYmd(start);
       } else if (statsMode === "month") {
         const { start } = getMonthBounds(statsMonthOffset);
@@ -1084,7 +1084,7 @@
         $("stats-week-sub").textContent = statsMonthOffset === 0
           ? "Este mes"
           : (statsMonthOffset === -1 ? "Mes anterior" : (statsMonthOffset === 1 ? "Próximo mes" : (statsMonthOffset < 0 ? `Hace ${Math.abs(statsMonthOffset)} meses` : `En ${statsMonthOffset} meses`)));
-        if (calLabel) { calLabel.textContent = "📅 Elegir mes:"; calLabel.htmlFor = "stats-cal-month"; }
+        if (calLabel) { calLabel.textContent = "Elegir mes:"; calLabel.htmlFor = "stats-cal-month"; }
         if (calMonth) calMonth.value = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}`;
       } else if (statsMode === "year") {
         const { year } = getYearBounds(statsYearOffset);
@@ -1466,18 +1466,18 @@
 
         const rsHtml = restockList.length
           ? restockList.slice(0, 5).map(r => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;">
-              <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${r.tienda <= 0 ? "🔴" : "🟡"} ${r.name}</span>
+              <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><span class="dot-live" style="color:${r.tienda <= 0 ? 'var(--rose)' : 'var(--amber)'};"></span> ${r.name}</span>
               <span class="mono" style="flex-shrink:0;color:var(--muted);">V:${r.tienda} · B:${r.bodega} · +<b>${r.sugerido}</b></span>
             </div>`).join("")
-          : `<div style="font-size:12px;color:var(--ok);">✅ Todo el inventario está por encima del mínimo.</div>`;
+          : `<div style="font-size:12px;color:var(--ok);">Todo el inventario está por encima del mínimo.</div>`;
 
         intelBox.innerHTML = `
           <div style="padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0;overflow:hidden;">
-            <div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;">🔥 Top vendidos del periodo</div>
+            <div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg> Top vendidos del periodo</div>
             ${topHtml}
           </div>
           <div style="padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0;overflow:hidden;">
-            <div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;">📦 Alertas de reposición (${restockList.length})</div>
+            <div style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg> Alertas de reposición (${restockList.length})</div>
             ${rsHtml}
           </div>`;
       }
@@ -1486,10 +1486,10 @@
         copyBtn.onclick = async () => {
           if (!restockList.length) return toast("No hay productos por reponer");
           const lines = [
-            "📦 *Lista sugerida de reposición — Bellajho*",
+            "*Lista sugerida de reposición — Bellajho*",
             ...restockList.map(r => `• ${r.name}${r.code ? " (" + r.code + ")" : ""}: stock ${r.tienda} u. → pedir ${r.sugerido} u.`)
           ];
-          try { await navigator.clipboard.writeText(lines.join("\n")); toast("Lista de reposición copiada 📋"); }
+          try { await navigator.clipboard.writeText(lines.join("\n")); toast("Lista de reposición copiada"); }
           catch { prompt("Copia la lista de reposición:", lines.join("\n")); }
         };
       }
@@ -1534,7 +1534,7 @@
           : "";
         return `<button type="button" onclick="openInvoiceDetail('${s.id}')" style="text-align:left;width:100%;cursor:pointer;padding:9px 11px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);display:flex;align-items:center;gap:10px;">
           <div style="width:44px;height:44px;flex-shrink:0;border-radius:10px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;">
-            ${firstImg ? `<img src="${firstImg}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:contain;padding:2px;" />` : `<span style="font-size:18px;">🧾</span>`}
+            ${firstImg ? `<img src="${firstImg}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:contain;padding:2px;" />` : `<span style="font-size:18px;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v18l2.5-1.5L9 21l3-1.5L15 21l2.5-1.5L20 21V3l-2.5 1.5L15 3l-3 1.5L9 3 6.5 4.5z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="14" y2="13"/></svg></span>`}
           </div>
           <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
@@ -1555,7 +1555,7 @@
       if (!s) return;
       const ref = s.invoiceId || s.id;
       const dt = new Date(s.createdAt).toLocaleString("es-CO", { timeZone: "America/Bogota", dateStyle:"medium", timeStyle:"short" });
-      $("invd-title").textContent = editMode ? `✏️ Editar ${ref}` : `🧾 ${ref}`;
+      $("invd-title").textContent = editMode ? `Editar ${ref}` : ref;
       $("invd-sub").textContent = `${dt} · ${s.source || "POS"}`;
       const origItems = Array.isArray(s.items) && s.items.length ? s.items : [];
 
@@ -1568,7 +1568,7 @@
           const sku = it.code || prod.code || (it.id ? `ID ${it.id}` : "");
           return `<div style="display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);">
             <div style="width:52px;height:52px;flex-shrink:0;border-radius:10px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;">
-              ${img ? `<img src="${img}" alt="${it.name || ""}" loading="lazy" style="width:100%;height:100%;object-fit:contain;padding:3px;" />` : `<span style="font-size:20px;">💄</span>`}
+              ${img ? `<img src="${img}" alt="${it.name || ""}" loading="lazy" style="width:100%;height:100%;object-fit:contain;padding:3px;" />` : `<span style="font-size:20px;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>`}
             </div>
             <div style="flex:1;min-width:0;">
               <div style="font-weight:700;font-size:12.5px;line-height:1.25;">${it.name || prod.name || "Producto"}</div>
@@ -1588,8 +1588,8 @@
             <b class="mono" style="color:var(--brand);font-size:17px;">${cop(s.total)}</b>
           </div>` +
           `<div style="display:flex;gap:8px;margin-top:4px;">
-            <button type="button" class="btn primary sm" style="flex:1;" onclick="openInvoiceDetail('${s.id}', true)">✏️ Editar</button>
-            <button type="button" class="btn rose sm" style="flex:1;" onclick="deleteInvoiceEntry('${s.id}')">🗑️ Eliminar</button>
+            <button type="button" class="btn primary sm" style="flex:1;" onclick="openInvoiceDetail('${s.id}', true)"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg> Editar</button>
+            <button type="button" class="btn rose sm" style="flex:1;" onclick="deleteInvoiceEntry('${s.id}')"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg> Eliminar</button>
           </div>`;
         $("inv-detail-modal").classList.add("open");
         return;
@@ -1607,7 +1607,7 @@
           const img = prod.img || "";
           return `<div style="display:flex;align-items:center;gap:8px;padding:7px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);">
             <div style="width:42px;height:42px;flex-shrink:0;border-radius:9px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;">
-              ${img ? `<img src="${img}" alt="" style="width:100%;height:100%;object-fit:contain;padding:2px;" />` : `<span style="font-size:16px;">💄</span>`}
+              ${img ? `<img src="${img}" alt="" style="width:100%;height:100%;object-fit:contain;padding:2px;" />` : `<span style="opacity:.35;display:inline-flex;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>`}
             </div>
             <div style="flex:1;min-width:0;">
               <div style="font-weight:700;font-size:12px;line-height:1.2;">${it.name || prod.name || "Producto"}</div>
@@ -1633,7 +1633,7 @@
           </div>` +
           `<div style="display:flex;gap:8px;">
             <button type="button" class="btn sm" style="flex:1;" onclick="openInvoiceDetail('${s.id}', false)">Cancelar</button>
-            <button type="button" class="btn primary sm" style="flex:1;" id="invd-save">💾 Guardar cambios</button>
+            <button type="button" class="btn primary sm" style="flex:1;" id="invd-save"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Guardar cambios</button>
           </div>`;
         $("invd-body").querySelectorAll("[data-ed-dec]").forEach(b => b.onclick = () => {
           const i = Number(b.dataset.edDec);
@@ -1705,17 +1705,17 @@
       const low = products.filter(p => p.stock > 0 && p.stock <= (p.min || 2));
       const out = products.filter(p => p.stock <= 0);
       $("briefing-box").innerHTML = `
-        <div class="card" style="box-shadow:none;background:var(--surface-2);font-size:12.5px;"><b>☀️ Apertura del día:</b> ${out.length} agotados y ${low.length} por reponer en vitrina. Revisa bodega antes de abrir.</div>
-        <div class="card" style="box-shadow:none;background:var(--surface-2);font-size:12.5px;"><b>🌙 Cierre jornada:</b> ${cop(todaySalesTotal())} vendidos en las últimas 24 h · ${orders.filter(o=>o.status==="Nuevo").length} pedidos web sin atender.</div>`;
+        <div class="card" style="box-shadow:none;background:var(--surface-2);font-size:12.5px;"><b>Apertura del día:</b> ${out.length} agotados y ${low.length} por reponer en vitrina. Revisa bodega antes de abrir.</div>
+        <div class="card" style="box-shadow:none;background:var(--surface-2);font-size:12.5px;"><b>Cierre jornada:</b> ${cop(todaySalesTotal())} vendidos en las últimas 24 h · ${orders.filter(o=>o.status==="Nuevo").length} pedidos web sin atender.</div>`;
       const pill = $("fb-pill");
-      if (S.fbState.mode === "firebase") { pill.className = "pill ok"; pill.textContent = "🟢 Firebase Conectado"; }
-      else { pill.className = "pill amber"; pill.textContent = "🟡 Modo Demo Local"; }
+      if (S.fbState.mode === "firebase") { pill.className = "pill ok"; pill.textContent = "Firebase Conectado"; }
+      else { pill.className = "pill amber"; pill.textContent = "Modo Demo Local"; }
       const aiUrl = S.getChatApiUrl ? S.getChatApiUrl() : "";
       const gKey = S.getGeminiKey ? S.getGeminiKey() : "";
       const aiPill = $("ai-pill");
       if (aiPill) {
         aiPill.className = (aiUrl || gKey) ? "pill ok" : "pill amber";
-        aiPill.textContent = aiUrl ? "🟢 IA Conectada" : gKey ? "🟢 Gemini Activa (Local)" : "🟡 Motor Local";
+        aiPill.textContent = aiUrl ? "IA Conectada" : gKey ? "Gemini Activa (Local)" : "Motor Local";
       }
       if ($("ai-gemini-key") && !$("ai-gemini-key").value) $("ai-gemini-key").value = gKey;
       if ($("ai-url") && !$("ai-url").value) $("ai-url").value = aiUrl;
@@ -1744,7 +1744,7 @@
         const key = localStorage.getItem("bj_v2_admin_secret") || sessionStorage.getItem("bj_v2_session_pin") || (sessionStorage.getItem(AUTH_KEY) === "1" ? DEMO_PIN : "");
         const res = S.pushStoreConfig ? await S.pushStoreConfig(api, key, patch) : { ok: false };
         renderCfg();
-        toast(res.ok ? "✅ Tienda e IA actualizadas para ambos bots" : "Guardado en este dispositivo");
+        toast(res.ok ? "Tienda e IA actualizadas para ambos bots" : "Guardado en este dispositivo");
       };
     }
     $("ai-save").onclick = () => {
@@ -1799,7 +1799,7 @@
         const det = document.createElement("details");
         det.className = "chat-acc";
         const sum = document.createElement("summary");
-        sum.textContent = `📋 ${tableObj.title || `Detalle (${tableObj.rows.length})`}`;
+        sum.textContent = `${tableObj.title || `Detalle (${tableObj.rows.length})`}`;
         det.appendChild(sum);
         const body = document.createElement("div");
         body.className = "acc-body";
@@ -1835,7 +1835,7 @@
           b.textContent = "Guardando...";
           try {
             await actionBtn.run();
-            b.textContent = "✓ Confirmado";
+            b.textContent = "Confirmado";
           } catch (err) {
             b.disabled = false;
             b.textContent = actionBtn.label;
@@ -1863,7 +1863,7 @@
         card.style.cssText = "display:flex;gap:8px;align-items:center;padding:8px;";
         card.innerHTML =
           `<div style="width:46px;height:46px;flex-shrink:0;border-radius:9px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;">` +
-            (p.img ? `<img src="${esc(p.img)}" alt="" style="width:100%;height:100%;object-fit:contain;padding:2px;" />` : `<span style="font-size:18px;">💄</span>`) +
+            (p.img ? `<img src="${esc(p.img)}" alt="" style="width:100%;height:100%;object-fit:contain;padding:2px;" />` : `<span style="opacity:.35;display:inline-flex;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span>`) +
           `</div>` +
           `<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;">` +
             `<div style="font-weight:800;font-size:12px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(p.name)}</div>` +
@@ -2046,7 +2046,7 @@
       if (!d || !d.items.length) { bar.classList.add("hide"); return; }
       const { count, total } = draftTotals(d);
       bar.classList.remove("hide");
-      $("adm-draft-title").textContent = `🧾 ${d.id}`;
+      $("adm-draft-title").textContent = d.id;
       $("adm-draft-meta").textContent = `· ${count} u. · ${cop(total)} · ${d.payment || "Efectivo"}`;
     }
     function buildDraftPreview(d) {
@@ -2056,12 +2056,12 @@
       const render = () => {
         const cur = loadDraft();
         if (!cur || !cur.items.length || cur.id !== d.id) {
-          box.innerHTML = `<div class="cc-hd"><span>🧾 ${esc(d.id)}</span><span style="color:var(--muted);">Actualizada</span></div>`;
+          box.innerHTML = `<div class="cc-hd"><span><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v18l2.5-1.5L9 21l3-1.5L15 21l2.5-1.5L20 21V3l-2.5 1.5L15 3l-3 1.5L9 3 6.5 4.5z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="14" y2="13"/></svg> ${esc(d.id)}</span><span style="color:var(--muted);">Actualizada</span></div>`;
           return;
         }
         const { total } = draftTotals(cur);
         box.innerHTML =
-          `<div class="cc-hd"><span>🧾 ${esc(cur.id)} (en curso)</span><span>${esc(cur.payment || "Efectivo")}</span></div>` +
+          `<div class="cc-hd"><span><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v18l2.5-1.5L9 21l3-1.5L15 21l2.5-1.5L20 21V3l-2.5 1.5L15 3l-3 1.5L9 3 6.5 4.5z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="14" y2="13"/></svg> ${esc(cur.id)} (en curso)</span><span>${esc(cur.payment || "Efectivo")}</span></div>` +
           cur.items.map(x => `<div class="cc-row" style="align-items:center;">
             <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(x.name)}</span>
             <span style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
@@ -2113,12 +2113,12 @@
       saveDraft(null);
       document.querySelectorAll(`[data-invoice-btn="${savedId}"]`).forEach(btn => {
         btn.disabled = true;
-        btn.textContent = `✓ ${savedId} Confirmada`;
+        btn.textContent = `${savedId} Confirmada`;
       });
       products = S.getProducts();
       sales = S.getSales();
       renderAll();
-      addAdmMsg("bot", `✅ Factura ${savedId} confirmada y guardada por ${cop(total)} (${payment}). Ya quedó bloqueada para no cobrarse doble.`);
+      addAdmMsg("bot", `Factura ${savedId} confirmada y guardada por ${cop(total)} (${payment}). Ya quedó bloqueada para no cobrarse doble.`);
       return savedId;
     }
     renderDraftBar();
@@ -2225,12 +2225,12 @@
           previewEl = document.createElement("div");
           previewEl.className = "chat-card-box";
           previewEl.innerHTML =
-            `<div class="cc-hd"><span>🏪 Actualizar tienda / IA</span></div>` +
+            `<div class="cc-hd"><span><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 4.4-4.4A2 2 0 0 1 7.8 2h8.4a2 2 0 0 1 1.4.6L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M2 7h20"/></svg> Actualizar tienda / IA</span></div>` +
             Object.entries(patch).map(([k, v]) =>
               `<div class="cc-row"><b>${escH(labels[k] || k)}:</b> <span>${escH(Array.isArray(v) ? v.join(", ") : v)}</span></div>`
             ).join("");
           act = {
-            label: data.action.label || "✅ Confirmar actualizar tienda",
+            label: data.action.label || "Confirmar actualizar tienda",
             run: async () => {
               const res = S.pushStoreConfig ? await S.pushStoreConfig(api, adminKey, patch) : { ok: false };
               renderCfg();
@@ -2248,13 +2248,13 @@
             previewEl = document.createElement("div");
             previewEl.className = "chat-card-box";
             previewEl.innerHTML =
-              `<div class="cc-hd"><span>✏️ Editar producto</span><span>${escH(curP.code || "")}</span></div>` +
+              `<div class="cc-hd"><span><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg> Editar producto</span><span>${escH(curP.code || "")}</span></div>` +
               `<div style="font-weight:700;font-size:12px;margin-bottom:3px;">${escH(curP.name)}</div>` +
               Object.entries(patch).map(([k, v]) =>
                 `<div class="cc-row"><b>${escH(pLabels[k] || k)}:</b> <span>${escH(fmtVal(k, curP[k]))} → ${escH(fmtVal(k, v))}</span></div>`
               ).join("");
             act = {
-              label: data.action.label || "✅ Confirmar editar producto",
+              label: data.action.label || "Confirmar editar producto",
               run: () => {
                 S.updateProduct(pid, patch);
                 renderAll();
@@ -2288,7 +2288,7 @@
           saveDraft(d.items.length ? d : null);
           if (d.items.length) {
             previewEl = buildDraftPreview(d);
-            act = { invoiceId: d.id, label: `✅ Confirmar y cobrar ${d.id}`, run: () => finalizeDraftInvoice() };
+            act = { invoiceId: d.id, label: `Confirmar y cobrar ${d.id}`, run: () => finalizeDraftInvoice() };
           }
         } else if (data.action && data.action.type === "draft_add" && Array.isArray(data.action.items)) {
           const d = ensureDraft();
@@ -2320,7 +2320,7 @@
             previewEl = buildDraftPreview(d);
             act = {
               invoiceId: d.id,
-              label: `✅ Confirmar y cobrar ${d.id}`,
+              label: `Confirmar y cobrar ${d.id}`,
               run: () => finalizeDraftInvoice()
             };
           }
@@ -2336,7 +2336,7 @@
               saveDraft(d.items.length ? d : null);
               if (d.items.length) {
                 previewEl = buildDraftPreview(d);
-                act = { invoiceId: d.id, label: `✅ Confirmar y cobrar ${d.id}`, run: () => finalizeDraftInvoice() };
+                act = { invoiceId: d.id, label: `Confirmar y cobrar ${d.id}`, run: () => finalizeDraftInvoice() };
               }
             }
           }
@@ -2349,7 +2349,7 @@
             previewEl = buildDraftPreview(d);
             act = {
               invoiceId: d.id,
-              label: `✅ Confirmar y cobrar ${d.id}`,
+              label: `Confirmar y cobrar ${d.id}`,
               run: () => finalizeDraftInvoice(data.action.payment || d.payment)
             };
           }
@@ -2358,11 +2358,11 @@
           previewEl = document.createElement("div");
           previewEl.className = "chat-card-box";
           previewEl.innerHTML =
-            `<div class="cc-hd"><span>🛠️ Ticket de soporte</span><span>${tData.priority === "alta" ? "ALTA" : "Normal"}</span></div>` +
+            `<div class="cc-hd"><span><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg> Ticket de soporte</span><span>${tData.priority === "alta" ? "ALTA" : "Normal"}</span></div>` +
             `<div style="font-weight:700;font-size:12px;">${tData.title}</div>` +
             (tData.details ? `<div class="cc-row"><span>${tData.details}</span></div>` : "");
           act = {
-            label: tData.label || "📤 Enviar ticket a soporte",
+            label: tData.label || "Enviar ticket a soporte",
             run: async () => {
               let savedId = "LOCAL-" + String(Date.now()).slice(-4);
               if (api) {
@@ -2395,7 +2395,7 @@
       } catch (e) {
         typing.remove();
         console.warn("Admin AI fallback:", e);
-        addAdmMsg("bot", "⏳ La IA estuvo ocupada un momento; te muestro el dato local:");
+        addAdmMsg("bot", "La IA estuvo ocupada un momento; te muestro el dato local:");
         runAdminAI(qRaw);
         const lastBot = admLog.querySelector(".msg.bot:last-of-type");
         return lastBot ? lastBot.textContent : "Listo.";
@@ -2414,7 +2414,7 @@
       askAdminAI(v);
     };
 
-    // Admin ONLY voice tools: push-to-talk (🎤) + hands-free continuous call mode (🎧)
+    // Admin ONLY voice tools: push-to-talk () + hands-free continuous call mode (<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>)
     (() => {
       const micBtn = $("adm-mic");
       const callBtn = $("adm-call");
@@ -2528,7 +2528,7 @@
         if (!clean) return onDone && onDone();
         try { TTS.cancel(); } catch {}
         busySpeaking = true;
-        setSub("🔊 Respondiendo... (toca ⏹ para colgar)");
+        setSub("Respondiendo... (toca detener para colgar)");
         let finished = false;
         const finish = () => {
           if (finished) return;
@@ -2549,7 +2549,7 @@
       }
       function resetMicUI() {
         listening = false;
-        micBtn.textContent = "🎤";
+        micBtn.innerHTML = '<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
         micBtn.classList.remove("primary");
         $("adm-input").placeholder = "Ej: ¿qué falta en vitrina? o pasa 5 Karité...";
       }
@@ -2559,7 +2559,7 @@
         if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
         if (rec) { try { rec.abort(); } catch {} rec = null; }
         if (TTS) { try { TTS.cancel(); } catch {} }
-        callBtn.textContent = "🎧";
+        callBtn.innerHTML = '<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>';
         callBtn.classList.remove("teal");
         resetMicUI();
         setSub(defaultSub);
@@ -2583,11 +2583,11 @@
         rec.onstart = () => {
           listening = true;
           if (fromCall) {
-            setSub("🟢 En llamada · Escuchando...");
-            callBtn.textContent = "⏹";
+            setSub("En llamada · Escuchando...");
+            callBtn.innerHTML = '<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>';
             callBtn.classList.add("teal");
           } else {
-            micBtn.textContent = "⏹";
+            micBtn.innerHTML = '<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>';
             micBtn.classList.add("primary");
           }
           $("adm-input").placeholder = "Escuchando...";
@@ -2631,7 +2631,7 @@
             }
             addAdmMsg("usr", text);
             if (fromCall) {
-              setSub("🧠 Pensando...");
+              setSub("Pensando...");
               const reply = await askAdminAI(text, true);
               if (!callMode) return;
               speakReply(reply, () => {
@@ -2668,7 +2668,7 @@
         callMode = true;
         // Unlock TTS on mobile gesture
         if (TTS) { try { const warm = new SpeechSynthesisUtterance(""); warm.volume = 0; TTS.speak(warm); } catch {} }
-        toast("🎧 Modo llamada activo: habla sin tocar");
+        toast("Modo llamada activo: habla sin tocar");
         startListening(true);
       };
     })();
@@ -2731,13 +2731,13 @@
         }
         try {
           await navigator.clipboard.writeText(shareUrl);
-          toast("Enlace de la tienda copiado 📋");
+          toast("Enlace de la tienda copiado");
         } catch {
           const ta = document.createElement("textarea");
           ta.value = shareUrl;
           ta.style.position = "fixed"; ta.style.opacity = "0";
           document.body.appendChild(ta); ta.select();
-          try { document.execCommand("copy"); toast("Enlace de la tienda copiado 📋"); } catch { prompt("Copia el enlace de la tienda:", shareUrl); }
+          try { document.execCommand("copy"); toast("Enlace de la tienda copiado"); } catch { prompt("Copia el enlace de la tienda:", shareUrl); }
           ta.remove();
         }
       };

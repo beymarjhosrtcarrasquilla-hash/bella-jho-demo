@@ -9,14 +9,14 @@
   <meta property="og:description" content="Maquillaje, skincare y accesorios. Pide directo al 318 885 17 11." />
   <meta property="og:image" content="assets/bella_jho_banner.jpg" />
   <link rel="icon" type="image/png" href="assets/favicon.png" />
-  <link rel="stylesheet" href="assets/shared.css?v=5" />
+  <link rel="stylesheet" href="assets/shared.css?v=6" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <img src="assets/bella_jho_cloud.png" alt="Bellajho Distribuidores" style="height:40px;" />
-      <div class="brand-txt">
-        <span style="font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);line-height:1.2;">Maquillaje · Skincare · Accesorios</span>
+  <header class="topbar" style="min-height:68px;">
+    <div class="brand" style="gap:10px;align-items:center;">
+      <img src="assets/bella_jho_cloud.png" alt="Bellajho Distribuidores" style="height:54px;width:auto;max-width:190px;object-fit:contain;" />
+      <div class="brand-txt" style="display:flex;flex-direction:column;justify-content:center;">
+        <span style="font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);line-height:1.25;">Maquillaje · Skincare<br/>Accesorios</span>
       </div>
     </div>
     <div class="top-actions">
@@ -26,7 +26,7 @@
       <button type="button" class="btn icon" id="share-btn" title="Compartir tienda" aria-label="Compartir página">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
       </button>
-      <button type="button" class="btn icon" id="theme-btn" title="Modo oscuro" aria-label="Cambiar tema">🌙</button>
+      <button type="button" class="btn icon" id="theme-btn" title="Modo oscuro" aria-label="Cambiar tema"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
     </div>
   </header>
 
@@ -49,7 +49,7 @@
     <!-- TAB: CARRITO -->
     <section id="tab-cart" class="hide">
       <div class="card">
-        <h2 style="margin:0 0 10px;font-size:17px;">🛒 Tu Pedido</h2>
+        <h2 style="margin:0 0 10px;font-size:17px;display:flex;align-items:center;gap:7px;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 11.2a2 2 0 0 0 2 1.5h7.8a2 2 0 0 0 2-1.6L21 7H6"/></svg><span>Tu Pedido</span></h2>
         <div id="cart-items"></div>
         <div id="cart-summary" style="margin-top:12px;"></div>
       </div>
@@ -66,21 +66,21 @@
           </div>
         </div>
         <div style="display:grid;gap:8px;font-size:13px;">
-          <div class="card" style="box-shadow:none;background:var(--surface-2);"><b>📲 WhatsApp Pedidos:</b> <a href="https://wa.me/573188851711" target="_blank" rel="noopener" style="color:var(--brand);font-weight:700;">318 885 17 11 ↗</a></div>
-          <div class="card" style="box-shadow:none;background:var(--surface-2);"><b>💳 Medios de pago:</b> Efectivo, Nequi, Daviplata y Transferencia</div>
-          <div class="card" style="box-shadow:none;background:var(--surface-2);"><b>🚚 Envíos:</b> Domicilio local y envíos nacionales</div>
-          <div class="card" style="box-shadow:none;background:var(--surface-2);"><b>🕒 Horario:</b> Lun–Sáb 9:00 a. m. – 7:00 p. m.</div>
+          <div class="card" style="box-shadow:none;background:var(--surface-2);"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg> WhatsApp Pedidos:</b> <a href="https://wa.me/573188851711" target="_blank" rel="noopener" style="color:var(--brand);font-weight:700;">318 885 17 11 ↗</a></div>
+          <div class="card" style="box-shadow:none;background:var(--surface-2);"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg> Medios de pago:</b> Efectivo, Nequi, Daviplata y Transferencia</div>
+          <div class="card" style="box-shadow:none;background:var(--surface-2);"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13" rx="1"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg> Envíos:</b> Domicilio local y envíos nacionales</div>
+          <div class="card" style="box-shadow:none;background:var(--surface-2);"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg> Horario:</b> Lun–Sáb 9:00 a. m. – 7:00 p. m.</div>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid var(--line);">
           <span style="font-size:11.5px;color:var(--muted);" id="sync-status-pub">Catálogo en vivo</span>
-          <a href="admin.html" class="pill brand">Acceso Admin 🔒</a>
+          <a href="admin.html" class="pill brand" style="display:inline-flex;align-items:center;gap:5px;"><span>Acceso Admin</span><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></a>
         </div>
       </div>
     </section>
   </main>
 
   <!-- Chatbot Clientes FAB -->
-  <button type="button" class="chat-fab" id="chat-fab" aria-label="Abrir asistente de tienda">💬 ¿Te ayudo?</button>
+  <button type="button" class="chat-fab" id="chat-fab" aria-label="Abrir asistente de tienda"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>¿Te ayudo?</span></button>
 
   <!-- Bottom Nav -->
   <nav class="bottom-nav" aria-label="Navegación tienda">
@@ -138,7 +138,7 @@
     <div class="sheet" style="max-height:84vh;">
       <div class="sheet-hd">
         <div>
-          <h3>💬 Asistente Bellajho</h3>
+          <h3 style="display:flex;align-items:center;gap:7px;"><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>Asistente Bellajho</span></h3>
           <div id="chat-sub" style="font-size:11px;color:var(--muted);">Precios, disponibilidad y recomendaciones</div>
         </div>
         <button type="button" class="x-btn" id="chat-close">&times;</button>
@@ -202,7 +202,7 @@
     }
 
     // Theme
-    function syncThemeBtn() { $("theme-btn").textContent = S.getTheme() === "dark" ? "☀️" : "🌙"; }
+    function syncThemeBtn() { $("theme-btn").innerHTML = S.getTheme() === "dark" ? '<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>' : '<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'; }
     syncThemeBtn();
     $("theme-btn").onclick = () => {
       S.applyTheme(S.getTheme() === "dark" ? "light" : "dark");
@@ -286,7 +286,7 @@
         return `<article class="p-card">
           <div class="p-art" onclick="bjOpenProd(${p.id})">
             <span class="badge ${b.cls} top-b">${b.lbl}</span>
-            ${p.img ? `<img src="${p.img}" alt="${p.name}" loading="lazy" />` : `<div style="font-size:32px;opacity:.45;">💄</div>`}
+            ${p.img ? `<img src="${p.img}" alt="${p.name}" loading="lazy" />` : `<div style="opacity:.3;display:flex;align-items:center;justify-content:center;"><svg class="ic-svg" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></div>`}
             ${multi ? `<span class="multi-b">1/${p.imgs.length}</span>` : ""}
             <span class="peek">Ver ↗</span>
           </div>
@@ -330,7 +330,7 @@
       const car = $("pm-carousel");
       car.innerHTML = imgs.length
         ? imgs.map((u, i) => `<div class="pm-slide"><img src="${u}" alt="${p.name} (${i+1})" /></div>`).join("")
-        : `<div class="pm-slide"><div style="font-size:64px;opacity:.35;">💄</div></div>`;
+        : `<div class="pm-slide"><div style="opacity:.3;display:flex;align-items:center;justify-content:center;"><svg class="ic-svg" width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></div></div>`;
       car.scrollLeft = 0;
       if (!car._wired) {
         car._wired = true;
@@ -397,12 +397,12 @@
           ? `${cop(o.total)}${o.hasConsult ? " + por confirmar" : ""}`
           : "Por confirmar";
         const waLines = [
-          `¡Hola ${STORE.name}! 👋 Acabo de solicitar un pedido en la tienda y quiero confirmarlo:`,
+          `¡Hola ${STORE.name}! Acabo de solicitar un pedido en la tienda y quiero confirmarlo:`,
           ``,
-          `🧾 *Pedido #${o.saved.id}*`,
-          `👤 Nombre: ${o.cust}`,
-          ...(o.phone ? [`📱 WhatsApp: ${o.phone}`] : []),
-          `💳 Pago: ${o.payment}`,
+          `*Pedido #${o.saved.id}*`,
+          `Nombre: ${o.cust}`,
+          ...(o.phone ? [`WhatsApp: ${o.phone}`] : []),
+          `Pago: ${o.payment}`,
           ``,
           `*Productos:*`,
           ...o.items.map(i => `• ${i.qty}x ${i.name}${i.code ? " (" + i.code + ")" : ""} — ${i.price > 0 ? cop(i.price * i.qty) : "Por confirmar"}`),
@@ -414,7 +414,7 @@
         const waHref = `https://wa.me/${STORE.whatsapp}?text=${encodeURIComponent(waLines.join("\n"))}`;
         $("cart-items").innerHTML = `
           <div style="text-align:center;padding:12px 0 6px;">
-            <div style="font-size:38px;line-height:1;">✅</div>
+            <div style="line-height:1;"><svg class="ic-svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="var(--ok)"/><polyline points="9 12 11.5 14.5 15.5 9.5" stroke="var(--ok)"/></svg></div>
             <h3 style="margin:8px 0 4px;font-size:18px;">¡Pedido solicitado!</h3>
             <div class="mono" style="font-size:12.5px;font-weight:800;color:var(--brand);">Pedido #${o.saved.id}</div>
             <p style="margin:8px auto 0;max-width:320px;font-size:12.8px;color:var(--muted);">
@@ -488,7 +488,7 @@
         const saved = S.createOrder({ customer: cust, phone, payment, items, total, channel: "Tienda Web" });
         lastSubmittedOrder = { saved, cust, phone, payment, items, total, hasConsult };
         cart = {}; saveCart(); renderShop(); renderCart();
-        toast(`Pedido #${saved.id} solicitado ✅`);
+        toast(`Pedido #${saved.id} solicitado`);
       };
     }
 
@@ -507,7 +507,7 @@
         row.className = "chat-cards";
         row.innerHTML = cards.slice(0, 6).map(p => `
           <div class="chat-p">
-            ${p.img ? `<img src="${p.img}" alt="${p.name}" loading="lazy" />` : `<div style="height:96px;display:flex;align-items:center;justify-content:center;font-size:28px;background:#fff;border-radius:9px;">💄</div>`}
+            ${p.img ? `<img src="${p.img}" alt="${p.name}" loading="lazy" />` : `<div style="height:96px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:9px;opacity:.45;"><svg class="ic-svg" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></div>`}
             <b>${p.name}</b>
             <div style="font-weight:800;color:var(--brand);font-size:12.5px;">${cop(p.price)}</div>
             <div style="display:flex;gap:4px;margin-top:auto;">
@@ -639,7 +639,7 @@
       const api = S.getChatApiUrl ? S.getChatApiUrl() : "";
       const gKey = S.getGeminiKey ? S.getGeminiKey() : "";
       if ($("chat-sub")) {
-        $("chat-sub").textContent = "🟢 En línea · Asesoría Bellajho";
+        $("chat-sub").textContent = "En línea · Asesoría Bellajho";
       }
       if (!chatLog.children.length) {
         addMsg("bot", "¡Hola! Pregúntame por cualquier producto, precio, disponibilidad, medios de pago o envíos.");
@@ -706,7 +706,7 @@
           data = await S.callGeminiDirect(gKey, sys, chatHistory.slice(-6), qRaw);
         }
         typing.remove();
-        if ($("chat-sub")) $("chat-sub").textContent = "🟢 En línea · Asesoría Bellajho";
+        if ($("chat-sub")) $("chat-sub").textContent = "En línea · Asesoría Bellajho";
         const cards = (data.productIds || []).map(id => products.find(p => p.id === Number(id))).filter(Boolean);
         if (cards.length) { lastChatResults = cards; lastChatOffset = 0; }
         const reply = data.reply || "Aquí tienes lo que encontré:";
@@ -718,7 +718,7 @@
       } catch (e) {
         typing.remove();
         console.warn("Chat AI fallback:", e);
-        if ($("chat-sub")) $("chat-sub").textContent = "🟡 Asistente disponible";
+        if ($("chat-sub")) $("chat-sub").textContent = "Asistente disponible";
         answerCustomer(qRaw);
         if (S.recordCustomerChat) {
           const lastBot = $("chat-log") ? $("chat-log").querySelector(".msg.bot:last-of-type") : null;
@@ -752,13 +752,13 @@
       }
       try {
         await navigator.clipboard.writeText(shareUrl);
-        toast("Enlace de la tienda copiado 📋");
+        toast("Enlace de la tienda copiado");
       } catch {
         const ta = document.createElement("textarea");
         ta.value = shareUrl;
         ta.style.position = "fixed"; ta.style.opacity = "0";
         document.body.appendChild(ta); ta.select();
-        try { document.execCommand("copy"); toast("Enlace de la tienda copiado 📋"); } catch { prompt("Copia el enlace de la tienda:", shareUrl); }
+        try { document.execCommand("copy"); toast("Enlace de la tienda copiado"); } catch { prompt("Copia el enlace de la tienda:", shareUrl); }
         ta.remove();
       }
     };
@@ -771,7 +771,7 @@
         renderShop();
       }
     });
-    $("sync-status-pub").textContent = S.fbState.mode === "firebase" ? "🟢 Conectado a Firebase" : "🟡 Modo demo sincronizado";
+    $("sync-status-pub").textContent = S.fbState.mode === "firebase" ? "Conectado a Firebase" : "Modo demo sincronizado";
 
     saveCart();
     renderCats();

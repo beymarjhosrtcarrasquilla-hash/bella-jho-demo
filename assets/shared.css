@@ -122,6 +122,8 @@ button,input,select,textarea{font-family:inherit;color:inherit;}
 .nav-it{position:relative;flex:1;max-width:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:700;padding:6px 4px;border-radius:14px;cursor:pointer;text-decoration:none;}
 .nav-it .ic{display:flex;align-items:center;justify-content:center;width:22px;height:22px;font-size:19px;line-height:1;}
 .nav-it .ic svg{width:20px;height:20px;display:block;}
+.ic-svg{width:1.05em;height:1.05em;display:inline-block;vertical-align:-0.18em;flex-shrink:0;}
+.dot-live{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;vertical-align:middle;flex-shrink:0;}
 .nav-it.active{background:linear-gradient(135deg,#5b21b6,#7c3aed);color:#fff;}
 .nav-badge{position:absolute;top:2px;right:12px;min-width:17px;height:17px;padding:0 5px;border-radius:999px;background:var(--rose);color:#fff;font-size:10px;font-weight:800;display:none;align-items:center;justify-content:center;}
 .nav-badge.show{display:flex;}
