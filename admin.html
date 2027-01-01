@@ -1940,6 +1940,7 @@
             `Si piden pasar unidades de bodega a tienda, devuelve action: {"type":"transfer","productId":ID,"qty":N,"label":"Confirmar pasar N u. a vitrina"}.`,
             `Si piden una mejora o función que no puedes hacer directamente, propón enviarla al equipo técnico con action: {"type":"support","title":"Título corto","details":"Descripción clara","priority":"normal","label":"Enviar sugerencia al equipo técnico"}.`,
             `SI IMPLEMENTADO: POS 146 productos + voz + escáner, pedidos web, inventario vitrina/bodega, editar productos, actualizar datos tienda y notas de ambos bots, estadísticas por turno 8h-20h, tickets a soporte. NO IMPLEMENTADO aún: descuentos POS, precios mayorista, fiados/cierre de caja formal, facturación DIAN, PWA instalable, nube 100% permanente, notificaciones WhatsApp automáticas, crear productos con foto por chat.`,
+            `Al mencionar productos, di su nombre natural completo SIN repetir ni leer códigos SKU (BJ-xxx), IDs numéricos ni códigos de barras, salvo que el dueño pida el código explícitamente.`,
             `Responde SIEMPRE JSON válido: {"reply":"respuesta clara","action":null}`,
             `SNAPSHOT: ${JSON.stringify(snapshot).slice(0, 14000)}`
           ].join("\n");
@@ -2206,8 +2207,14 @@
       function cleanForSpeech(text) {
         return String(text || "")
           .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
+          .replace(/\(\s*(?:BJ-\d+|SUP-\d+|SKU[:\s]*[\w-]+|ID[:\s]*\d+|\d{6,15})\s*\)/gi, "")
+          .replace(/\b(?:c[oó]digo|SKU|ID)\s*[:#]?\s*(?:BJ-\d+|[\w-]*\d{3,})\b/gi, "")
+          .replace(/\bBJ-\d+\b/gi, "")
+          .replace(/\b\d{8,15}\b/g, "")
           .replace(/[*_`#>]+/g, "")
-          .replace(/\s+/g, " ")
+          .replace(/\(\s*\)|\[\s*\]/g, "")
+          .replace(/\s{2,}/g, " ")
+          .replace(/\s+([.,;:])/g, "$1")
           .trim()
           .slice(0, 420);
       }
