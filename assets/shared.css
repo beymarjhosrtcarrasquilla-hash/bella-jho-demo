@@ -79,6 +79,14 @@ button,input,select,textarea{font-family:inherit;color:inherit;}
 .brand-txt b{font-size:14.5px;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .brand-txt span{font-size:11px;color:var(--muted);white-space:nowrap;}
 .top-actions{display:flex;align-items:center;gap:7px;flex-shrink:0;}
+.store-brand{flex:1;min-width:0;display:flex;align-items:center;gap:10px;overflow:hidden;}
+.store-logo{height:50px;width:auto;max-width:165px;object-fit:contain;flex-shrink:0;}
+.store-tagline span{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);line-height:1.2;white-space:normal;}
+@media (max-width:520px){
+  .store-brand{flex-direction:column;align-items:flex-start;gap:2px;}
+  .store-logo{height:44px;max-width:155px;}
+  .store-tagline span{font-size:8px;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:block;}
+}
 
 /* Pills & Buttons */
 .pill{display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:999px;font-size:11.5px;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-decoration:none;cursor:pointer;white-space:nowrap;}
