@@ -59,6 +59,7 @@
               <button type="button" class="btn sm" id="scan-btn" title="Buscar por cámara o código" aria-label="Buscar por cámara" style="height:40px;width:40px;padding:0;flex-shrink:0;">📷</button>
               <button type="button" class="btn primary sm" id="pos-voice-btn" title="Facturar por voz con el asistente" aria-label="Facturar por voz" style="height:40px;padding:0 12px;flex-shrink:0;white-space:nowrap;">🎤 Voz</button>
             </div>
+            <div id="pos-grid-count" style="font-size:11px;color:var(--muted);margin-bottom:8px;"></div>
             <div class="p-grid" id="pos-grid"></div>
           </div>
           <div class="card" style="position:sticky;bottom:calc(var(--nav-h) + 8px);z-index:20;">
@@ -466,7 +467,9 @@
     }
     function renderPosGrid() {
       const q = norm($("pos-search").value);
-      const list = products.filter(p => p.price > 0 && (!q || norm(p.name + " " + p.code).includes(q))).slice(0, 12);
+      const list = products.filter(p => p.price > 0 && (!q || norm(p.name + " " + p.code).includes(q)));
+      const cntEl = $("pos-grid-count");
+      if (cntEl) cntEl.textContent = q ? `${list.length} resultado${list.length === 1 ? "" : "s"}` : `${list.length} productos disponibles`;
       $("pos-grid").innerHTML = list.map(p => `
         <button type="button" class="p-card" style="text-align:left;cursor:pointer;" onclick="admPosAdd(${p.id})" ${p.stock<=0?"disabled":""}>
           <div style="width:100%;height:70px;border-radius:10px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;">
