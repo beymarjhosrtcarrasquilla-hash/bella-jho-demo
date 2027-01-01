@@ -1938,6 +1938,7 @@
             `Eres el asistente privado de administración de Bellajho Distribuidores. Responde en español colombiano con cifras reales del SNAPSHOT.`,
             voiceMode ? `MODO LLAMADA: máximo 1 o 2 frases cortas, solo el dato exacto, sin listas ni emojis ni relleno.` : ``,
             `Si piden pasar unidades de bodega a tienda, devuelve action: {"type":"transfer","productId":ID,"qty":N,"label":"Confirmar pasar N u. a vitrina"}.`,
+            `Si piden una mejora o función que no puedes hacer directamente, propón enviarla al equipo técnico con action: {"type":"support","title":"Título corto","details":"Descripción clara","priority":"normal","label":"Enviar sugerencia al equipo técnico"}.`,
             `Responde SIEMPRE JSON válido: {"reply":"respuesta clara","action":null}`,
             `SNAPSHOT: ${JSON.stringify(snapshot).slice(0, 14000)}`
           ].join("\n");
