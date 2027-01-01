@@ -590,7 +590,8 @@ const server = http.createServer(async (req, res) => {
         `- Crear productos nuevos con foto desde el chat.`,
         effAdminNote ? `PREFERENCIAS E INSTRUCCIONES DEL DUEÑO PARA TI (ASISTENTE ADMIN): ${effAdminNote}` : ``,
         `TABLA DESPLEGABLE OPCIONAL ("table"): cuando muestres 2 o más productos, pedidos, alertas de bajo stock o márgenes, devuelve {"title":"Resumen (N)","columns":["Col1","Col2"],"rows":[["Val1","Val2"]]} para mostrarla colapsada. Si no aplica, null.`,
-        `Responde SIEMPRE JSON válido SIN texto extra ni markdown: {"reply":"respuesta clara","action":null,"table":null}`,
+        `FICHAS EN EL CHAT ("productIds"): siempre que hables de uno o varios productos puntuales o el dueño pida ver la ficha/foto/precio de un producto, devuelve hasta 3 IDs numéricos reales en "productIds" para mostrar su ficha visual en el chat. Si no aplica, [].`,
+        `Responde SIEMPRE JSON válido SIN texto extra ni markdown: {"reply":"respuesta clara","action":null,"table":null,"productIds":[]}`,
         `INFO_TIENDA_Y_NOTAS_IA: ${JSON.stringify(effStoreCfg)}`,
         `FACTURA_EN_CURSO: ${JSON.stringify(draftInvoice || null)}`,
         `ACTIVIDAD_CHAT_HOY: ${JSON.stringify(chatActivity)}`,
@@ -672,10 +673,14 @@ const server = http.createServer(async (req, res) => {
           rows: out.table.rows.slice(0, 25).map(r => Array.isArray(r) ? r.slice(0, 5).map(v => String(v).slice(0, 60)) : [String(r).slice(0, 60)])
         };
       }
+      const productIds = Array.isArray(out && out.productIds)
+        ? out.productIds.slice(0, 3).map(Number).filter(n => !Number.isNaN(n) && n > 0)
+        : [];
       return sendJson(res, 200, {
         reply: String(out.reply || "Sin respuesta."),
         action,
         table,
+        productIds,
         _model: out._model
       }, origin);
     }

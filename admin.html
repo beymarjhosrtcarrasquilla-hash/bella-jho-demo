@@ -1657,6 +1657,68 @@
       }
       admLog.scrollTop = admLog.scrollHeight;
     }
+    function buildAdmProdCards(ids) {
+      const uniq = [...new Set((ids || []).map(Number).filter(n => !Number.isNaN(n) && n > 0))]
+        .map(id => products.find(x => x.id === id))
+        .filter(Boolean)
+        .slice(0, 3);
+      if (!uniq.length) return null;
+      const wrap = document.createElement("div");
+      wrap.style.cssText = "display:flex;flex-direction:column;gap:6px;max-width:100%;";
+      const esc = s => String(s || "").replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+      uniq.forEach(p => {
+        const it = internal[String(p.id)] || { cost: 0, bodega: 0 };
+        const margin = (p.price > 0 && it.cost > 0) ? Math.round(((p.price - it.cost) / p.price) * 100) + "%" : "—";
+        const card = document.createElement("div");
+        card.className = "chat-card-box";
+        card.style.cssText = "display:flex;gap:8px;align-items:center;padding:8px;";
+        card.innerHTML =
+          `<div style="width:46px;height:46px;flex-shrink:0;border-radius:9px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;">` +
+            (p.img ? `<img src="${esc(p.img)}" alt="" style="width:100%;height:100%;object-fit:contain;padding:2px;" />` : `<span style="font-size:18px;">💄</span>`) +
+          `</div>` +
+          `<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;">` +
+            `<div style="font-weight:800;font-size:12px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(p.name)}</div>` +
+            `<div style="font-size:11px;color:var(--muted);">${cop(p.price)} · Vitrina ${p.stock} u. · Bodega ${it.bodega || 0} · Margen ${margin}</div>` +
+            `<div style="display:flex;gap:5px;margin-top:3px;">` +
+              `<button type="button" class="btn sm" style="padding:3px 8px;font-size:11px;" onclick="openProdDetail(${p.id}, false)">Ver ficha</button>` +
+              `<button type="button" class="btn primary sm" style="padding:3px 8px;font-size:11px;" ${p.stock <= 0 ? "disabled" : ""} onclick="admPosAdd(${p.id});toast('Agregado: '+${JSON.stringify(p.name).replace(/"/g, '&quot;')})">＋ Venta</button>` +
+            `</div>` +
+          `</div>`;
+        wrap.appendChild(card);
+      });
+      return wrap;
+    }
+    function findMentionedProds(replyText, queryText, dataObj) {
+      const explicit = [];
+      if (dataObj && Array.isArray(dataObj.productIds)) explicit.push(...dataObj.productIds);
+      if (dataObj && dataObj.action && dataObj.action.productId) explicit.push(dataObj.action.productId);
+      if (explicit.length) return [...new Set(explicit.map(Number).filter(n => !Number.isNaN(n) && n > 0))].slice(0, 3);
+      const hay = norm(replyText || "");
+      const qHay = norm(queryText || "");
+      const sorted = [...products].sort((a, b) => (b.name || "").length - (a.name || "").length);
+      const hits = [];
+      for (const p of sorted) {
+        const nm = norm(p.name);
+        if (nm.length < 5) continue;
+        if (hay.includes(nm) || (qHay.length >= 5 && qHay.includes(nm))) {
+          hits.push(p.id);
+          if (hits.length >= 3) break;
+        }
+      }
+      if (!hits.length && /ficha|muestra|ver|foto|precio|stock|cuanto/.test(qHay)) {
+        const tokens = qHay.split(/\s+/).filter(w => w.length >= 4 && !/ficha|muestra|muestrame|ver|foto|precio|stock|cuanto|vale|tengo|hay|del|los|las|una|unos|unas|para|sobre/.test(w));
+        if (tokens.length) {
+          let best = null, bestScore = 0;
+          for (const p of products) {
+            const nm = norm(p.name);
+            const score = tokens.reduce((s, t) => s + (nm.includes(t) ? 1 : 0), 0);
+            if (score > bestScore && score >= Math.min(2, tokens.length)) { bestScore = score; best = p; }
+          }
+          if (best) hits.push(best.id);
+        }
+      }
+      return hits;
+    }
     function runAdminAI(qRaw) {
       const q = norm(qRaw).replace(/[¿?¡!.,]/g, " ").replace(/\s+/g, " ").trim();
       if (/quien eres|con quien hablo|eres una ia|eres un bot|como te llamas/.test(q)) {
@@ -2086,7 +2148,14 @@
           };
         }
         const replyText = data.reply || "Sin respuesta.";
+        const fichaIds = (data.action && (data.action.type === "draft_add" || data.action.type === "draft_remove" || data.action.type === "draft_confirm" || data.action.type === "draft_clear"))
+          ? []
+          : findMentionedProds(replyText, qRaw, data);
         addAdmMsg("bot", replyText, act, data.table || null, previewEl);
+        if (fichaIds.length) {
+          const cardsEl = buildAdmProdCards(fichaIds);
+          if (cardsEl) { admLog.appendChild(cardsEl); admLog.scrollTop = admLog.scrollHeight; }
+        }
         return replyText;
       } catch (e) {
         typing.remove();
