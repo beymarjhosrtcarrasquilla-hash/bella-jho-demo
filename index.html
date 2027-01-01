@@ -69,6 +69,7 @@
         <div style="display:grid;gap:8px;font-size:13px;">
           <div class="card" style="box-shadow:none;background:var(--surface-2);"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z"/></svg> WhatsApp Pedidos:</b> <a href="https://wa.me/573188851711" target="_blank" rel="noopener" style="color:var(--brand);font-weight:700;">318 885 17 11 ↗</a></div>
           <div class="card" style="box-shadow:none;background:var(--surface-2);"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg> Medios de pago:</b> Efectivo, Nequi, Daviplata y Transferencia</div>
+          <div class="card" style="box-shadow:none;background:var(--surface-2);"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg> Punto físico:</b> Sí contamos con tienda física · <a id="info-maps-link" href="https://maps.app.goo.gl/mtvWRUDsi3nfbRTr6?g_st=iw" target="_blank" rel="noopener" style="color:var(--brand);font-weight:700;">Ver ubicación en Google Maps ↗</a></div>
           <div class="card" style="box-shadow:none;background:var(--surface-2);"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13" rx="1"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg> Envíos:</b> Domicilio local y envíos nacionales</div>
           <div class="card" style="box-shadow:none;background:var(--surface-2);"><b><svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg> Horario:</b> Lun–Sáb 9:00 a. m. – 7:00 p. m.</div>
         </div>
@@ -164,7 +165,7 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="data/catalog.js?v=2"></script>
+  <script src="data/catalog.js?v=3"></script>
   <script src="firebase-sync.js?v=4"></script>
   <script>
   (function () {
@@ -576,9 +577,9 @@
       if (/pago|nequi|daviplata|efectivo|transfer/.test(q)) {
         return addMsg("bot", `Aceptamos ${STORE.payments.join(", ")}. Puedes armar tu pedido en la pestaña Pedido y te lo confirmamos por WhatsApp (${STORE.whatsappLabel}).`);
       }
-      if (/envio|domicilio|horario|hora|donde|ubicac|direccion|cali/.test(q)) {
-        const addr = STORE.address ? ` Dirección: ${STORE.address}.` : "";
-        return addMsg("bot", `${STORE.delivery}.${addr} Horario: ${STORE.hours}. Escríbenos al ${STORE.whatsappLabel} para coordinar tu entrega.`);
+      if (/envio|domicilio|horario|hora|donde|ubicac|direccion|punto fisico|tienda fisica|local|maps|cali/.test(q)) {
+        const maps = STORE.mapsUrl || "https://maps.app.goo.gl/mtvWRUDsi3nfbRTr6?g_st=iw";
+        return addMsg("bot", `¡Sí! Contamos con punto físico. Puedes ver nuestra ubicación en Google Maps aquí: ${maps}. También hacemos ${STORE.delivery.toLowerCase()}. Horario: ${STORE.hours}. Escríbenos al ${STORE.whatsappLabel} para coordinar.`);
       }
       if (/quien eres|con quien hablo|eres una ia|eres un bot|eres robot|como te llamas|quien me atiende|quien me responde/.test(q)) {
         return addMsg("bot", `¡Hola! Soy el asistente virtual de ${STORE.name}. Puedo ayudarte a buscar productos, ver precios, disponibilidad, medios de pago y coordinar tu pedido por WhatsApp (${STORE.whatsappLabel}).`);
@@ -724,7 +725,7 @@
         } else {
           const sys = [
             `Eres el asistente de ventas de "${STORE.name}" en Colombia. Habla claro, amable y breve.`,
-            `Pagos: ${STORE.payments.join(", ")}. WhatsApp: ${STORE.whatsappLabel}.${STORE.address ? " Dirección: " + STORE.address + "." : ""} ${STORE.delivery}. Horario: ${STORE.hours}.`,
+            `Pagos: ${STORE.payments.join(", ")}. WhatsApp: ${STORE.whatsappLabel}.${STORE.address ? " Punto físico: " + STORE.address + "." : ""}${STORE.mapsUrl ? " Ubicación Google Maps: " + STORE.mapsUrl + "." : ""} ${STORE.delivery}. Horario: ${STORE.hours}.`,
             STORE.customerNote ? `INSTRUCCIONES DEL DUEÑO PARA CLIENTES: ${STORE.customerNote}` : ``,
             `Solo recomienda productos del CATALOGO. Nunca inventes precios ni menciones costos o bodega. Si price es 0 di "por confirmar por WhatsApp".`,
             `Responde SIEMPRE JSON válido sin texto extra: {"reply":"texto corto","productIds":[1,2]}`,

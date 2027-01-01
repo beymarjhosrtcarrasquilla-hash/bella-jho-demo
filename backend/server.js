@@ -23,7 +23,8 @@ let storeConfig = {
   name: "Bellajho Distribuidores",
   whatsapp: "573188851711",
   whatsappLabel: "318 885 17 11",
-  address: "",
+  address: "Sí contamos con punto físico",
+  mapsUrl: "https://maps.app.goo.gl/mtvWRUDsi3nfbRTr6?g_st=iw",
   city: "Colombia",
   payments: ["Efectivo", "Nequi", "Daviplata", "Transferencia"],
   hours: "Lun–Sáb 9:00 a. m. – 7:00 p. m.",
@@ -56,6 +57,7 @@ function applyStoreConfigPatch(patch = {}) {
     }
   }
   if (typeof patch.address === "string") next.address = patch.address.trim().slice(0, 200);
+  if (typeof patch.mapsUrl === "string") next.mapsUrl = patch.mapsUrl.trim().slice(0, 300);
   if (typeof patch.city === "string" && patch.city.trim()) next.city = patch.city.trim().slice(0, 80);
   if (typeof patch.hours === "string" && patch.hours.trim()) next.hours = patch.hours.trim().slice(0, 120);
   if (typeof patch.delivery === "string" && patch.delivery.trim()) next.delivery = patch.delivery.trim().slice(0, 160);
@@ -71,7 +73,7 @@ function applyStoreConfigPatch(patch = {}) {
 function cleanStorePatch(raw = {}) {
   const out = {};
   if (!raw || typeof raw !== "object") return out;
-  for (const k of ["name", "whatsapp", "whatsappLabel", "address", "city", "hours", "delivery", "customerNote", "adminNote"]) {
+  for (const k of ["name", "whatsapp", "whatsappLabel", "address", "mapsUrl", "city", "hours", "delivery", "customerNote", "adminNote"]) {
     if (typeof raw[k] === "string") out[k] = raw[k].trim().slice(0, k.endsWith("Note") ? 1000 : 200);
   }
   if (Array.isArray(raw.payments) && raw.payments.length) {
@@ -578,7 +580,8 @@ const server = http.createServer(async (req, res) => {
         `Si te saludan o hacen charla casual ("¿con quién hablo?", "¿cómo estás?", "hola"), responde natural y amable sin decir que no encontraste productos.`,
         `Medios de pago: ${(eff.payments || ["Efectivo", "Nequi", "Daviplata"]).join(", ")}.`,
         `WhatsApp pedidos: ${eff.whatsappLabel || "318 885 17 11"}.`,
-        eff.address ? `Dirección punto físico: ${eff.address}.` : ``,
+        eff.address ? `Punto físico: ${eff.address}.` : ``,
+        eff.mapsUrl ? `Ubicación Google Maps: ${eff.mapsUrl}` : ``,
         `Envíos: ${eff.delivery || "Domicilio local y envíos nacionales"}.`,
         `Horario: ${eff.hours || "Lun–Sáb 9:00 a. m. – 7:00 p. m."}.`,
         eff.customerNote ? `INSTRUCCIONES Y RECOMENDACIONES DEL DUEÑO PARA CLIENTES (SÍGUELAS CON PRIORIDAD): ${eff.customerNote}` : ``,
