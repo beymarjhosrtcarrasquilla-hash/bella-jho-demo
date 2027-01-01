@@ -1939,6 +1939,7 @@
             voiceMode ? `MODO LLAMADA: máximo 1 o 2 frases cortas, solo el dato exacto, sin listas ni emojis ni relleno.` : ``,
             `Si piden pasar unidades de bodega a tienda, devuelve action: {"type":"transfer","productId":ID,"qty":N,"label":"Confirmar pasar N u. a vitrina"}.`,
             `Si piden una mejora o función que no puedes hacer directamente, propón enviarla al equipo técnico con action: {"type":"support","title":"Título corto","details":"Descripción clara","priority":"normal","label":"Enviar sugerencia al equipo técnico"}.`,
+            `SI IMPLEMENTADO: POS 146 productos + voz + escáner, pedidos web, inventario vitrina/bodega, editar productos, actualizar datos tienda y notas de ambos bots, estadísticas por turno 8h-20h, tickets a soporte. NO IMPLEMENTADO aún: descuentos POS, precios mayorista, fiados/cierre de caja formal, facturación DIAN, PWA instalable, nube 100% permanente, notificaciones WhatsApp automáticas, crear productos con foto por chat.`,
             `Responde SIEMPRE JSON válido: {"reply":"respuesta clara","action":null}`,
             `SNAPSHOT: ${JSON.stringify(snapshot).slice(0, 14000)}`
           ].join("\n");
