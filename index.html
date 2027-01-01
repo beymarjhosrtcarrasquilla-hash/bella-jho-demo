@@ -37,8 +37,7 @@
         <div style="display:flex;gap:8px;align-items:center;">
           <input id="q-search" class="input" type="search" placeholder="Buscar paletas, bases, rubores, Bioaqua, Karité..." autocomplete="off" />
         </div>
-        <div class="chips" id="cat-chips" style="margin-top:8px;"></div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:11.5px;color:var(--muted);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11.5px;color:var(--muted);">
           <span id="shop-count">Cargando catálogo...</span>
           <button type="button" class="pill" id="toggle-nophoto">+ Sin foto</button>
         </div>
@@ -254,13 +253,6 @@
       });
     }
     function renderCats() {
-      const cats = ["Todas", ...new Set(products.map(p => p.cat))];
-      $("cat-chips").innerHTML = cats.map(c =>
-        `<button type="button" class="chip${c === activeCat ? " active" : ""}" data-cat="${c}" style="display:inline-flex;align-items:center;gap:5px;">${CAT_ICONS[c] || DEF_CAT_ICON}<span>${c}</span></button>`
-      ).join("");
-      $("cat-chips").querySelectorAll(".chip").forEach(ch => {
-        ch.onclick = () => { activeCat = ch.dataset.cat; renderCats(); renderShop(); };
-      });
       renderCatHero();
     }
 
