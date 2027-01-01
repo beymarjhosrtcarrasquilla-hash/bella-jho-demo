@@ -105,9 +105,10 @@
               <button type="button" class="btn sm" id="chats-refresh" style="padding:4px 9px;font-size:11px;">Actualizar</button>
             </div>
           </div>
-          <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;">Chats anónimos de clientes con el asistente de la tienda (máx. 80 hilos · 14 días).</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;" id="chats-status-note">Charlas activas (últimos 10 min) e historial anónimo de clientes.</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center;">
             <button type="button" class="chip active" data-ch-flt="all">Todas</button>
+            <button type="button" class="chip" data-ch-flt="active">Activas</button>
             <button type="button" class="chip" data-ch-flt="today">Hoy</button>
             <button type="button" class="chip" data-ch-flt="missing">Con faltante</button>
           </div>
@@ -402,7 +403,7 @@
 
   <script src="data/catalog.js?v=2"></script>
   <script src="data/internal.js"></script>
-  <script src="firebase-sync.js?v=3"></script>
+  <script src="firebase-sync.js?v=4"></script>
   <script>
   (function () {
     const S = window.BJ_SYNC;
@@ -699,7 +700,30 @@
     // Historial de consultas de clientes (en Pedidos, solo lectura admin)
     let chatsCache = [];
     let chatsFilter = "all";
+    let chatsPollTimer = null;
     const escChat = s => String(s || "").replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+    const isChatActive = t => {
+      if (t && typeof t.isActive === "boolean") return t.isActive;
+      return (Date.now() - new Date((t && t.updatedAt) || 0).getTime()) < 10 * 60 * 1000;
+    };
+    function mergeChats(localList, remoteList) {
+      const map = new Map();
+      [...(localList || []), ...(remoteList || [])].forEach(t => {
+        if (!t || !t.id) return;
+        const prev = map.get(t.id);
+        if (!prev) map.set(t.id, t);
+        else {
+          const prevT = new Date(prev.updatedAt || 0).getTime();
+          const nextT = new Date(t.updatedAt || 0).getTime();
+          const prevLen = (prev.messages || []).length;
+          const nextLen = (t.messages || []).length;
+          if (nextT > prevT || (nextT === prevT && nextLen >= prevLen)) map.set(t.id, t);
+        }
+      });
+      return Array.from(map.values())
+        .map(t => ({ ...t, isActive: isChatActive(t) }))
+        .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+    }
     function fmtBogotaShort(iso) {
       try {
         return new Date(iso).toLocaleString("es-CO", {
@@ -714,7 +738,8 @@
       if (!box) return;
       const q = norm(($("chats-search") && $("chats-search").value) || "");
       const todayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-      let list = chatsCache.slice();
+      let list = chatsCache.map(t => ({ ...t, isActive: isChatActive(t) }));
+      if (chatsFilter === "active") list = list.filter(t => t.isActive);
       if (chatsFilter === "today") list = list.filter(t => t.date === todayKey);
       if (chatsFilter === "missing") list = list.filter(t => t.hasMissing);
       if (q) {
@@ -724,21 +749,26 @@
           (t.missingItems || []).some(mi => norm(mi).includes(q))
         );
       }
-      if (cnt) cnt.textContent = String(list.length);
+      const activeTotal = chatsCache.filter(isChatActive).length;
+      if (cnt) cnt.textContent = activeTotal > 0 ? `${activeTotal} activa${activeTotal === 1 ? "" : "s"} · ${list.length}` : String(list.length);
       if (!list.length) {
-        box.innerHTML = `<div style="font-size:12.5px;color:var(--muted);text-align:center;padding:14px 6px;">Sin consultas registradas${q || chatsFilter !== "all" ? " con este filtro" : " aún"}.</div>`;
+        box.innerHTML = `<div style="font-size:12.5px;color:var(--muted);text-align:center;padding:14px 6px;">Sin consultas${q || chatsFilter !== "all" ? " con este filtro" : " registradas aún"}. Abre la tienda y envía un mensaje en el chat para verla en vivo.</div>`;
         return;
       }
       box.innerHTML = list.map((t, idx) => {
         const firstUsr = (t.messages || []).find(m => m.role === "usr");
-        const preview = firstUsr ? firstUsr.text : "Sin texto";
+        const lastMsg = (t.messages || [])[(t.messages || []).length - 1];
+        const preview = (t.isActive && lastMsg ? lastMsg.text : (firstUsr ? firstUsr.text : "Sin texto"));
         const msgCount = (t.messages || []).length;
+        const liveTag = t.isActive
+          ? `<span class="badge b-ok" style="font-size:10px;padding:2px 6px;">● En vivo</span>`
+          : "";
         const missingTag = t.hasMissing
           ? `<span class="badge b-low" style="font-size:10px;padding:2px 6px;">Faltante: ${escChat((t.missingItems || [])[0] || "sí")}</span>`
           : "";
-        return `<button type="button" class="card" style="text-align:left;cursor:pointer;padding:10px 12px;box-shadow:none;background:var(--surface-2);border:1px solid var(--line);display:flex;flex-direction:column;gap:4px;" onclick="window.openChatDetail(${idx}, ${JSON.stringify(t.id).replace(/"/g, '&quot;')})">
+        return `<button type="button" class="card" style="text-align:left;cursor:pointer;padding:10px 12px;box-shadow:none;background:var(--surface-2);border:1px solid ${t.isActive ? "var(--ok)" : "var(--line)"};display:flex;flex-direction:column;gap:4px;" onclick="window.openChatDetail(${idx}, ${JSON.stringify(t.id).replace(/"/g, '&quot;')})">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-            <b style="font-size:12.5px;">${escChat(t.id)}</b>
+            <span style="display:inline-flex;align-items:center;gap:6px;"><b style="font-size:12.5px;">${escChat(t.id)}</b>${liveTag}</span>
             <span style="font-size:11px;color:var(--muted);">${escChat(fmtBogotaShort(t.updatedAt))} · ${msgCount} msj</span>
           </div>
           <div style="font-size:12px;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escChat(preview)}</div>
@@ -749,7 +779,7 @@
     window.openChatDetail = (_, chatId) => {
       const t = chatsCache.find(x => x.id === chatId);
       if (!t) return;
-      $("chd-title").textContent = t.id;
+      $("chd-title").textContent = t.id + (isChatActive(t) ? " · En vivo" : "");
       $("chd-sub").textContent = `${fmtBogotaShort(t.updatedAt)} · ${(t.messages || []).length} mensajes`;
       const body = $("chd-body");
       body.innerHTML = (t.messages || []).map(m => {
@@ -769,27 +799,44 @@
       $("chat-detail-modal").classList.add("open");
     };
     async function loadCustomerChats() {
-      const box = $("chats-list");
+      const note = $("chats-status-note");
+      const localList = S.getCustomerChats ? S.getCustomerChats() : [];
+      chatsCache = mergeChats(localList, chatsCache);
+      renderCustomerChats();
       const api = S.getChatApiUrl ? S.getChatApiUrl() : "";
       if (!api) {
-        if (box) box.innerHTML = `<div style="font-size:12px;color:var(--muted);text-align:center;padding:12px;">Sin servidor de chat configurado.</div>`;
+        if (note) note.textContent = "Mostrando charlas en vivo de este navegador (últimos 10 min = activa).";
         return;
       }
-      if (box && !chatsCache.length) box.innerHTML = `<div style="font-size:12px;color:var(--muted);text-align:center;padding:12px;">Cargando consultas...</div>`;
       const key = localStorage.getItem("bj_v2_admin_secret") || sessionStorage.getItem("bj_v2_session_pin") || (sessionStorage.getItem(AUTH_KEY) === "1" ? DEMO_PIN : "");
       try {
         const res = await fetch(api + "/chats", { headers: { "X-Admin-Key": key } });
-        if (res.status === 404) {
-          if (box) box.innerHTML = `<div style="font-size:12px;color:var(--muted);text-align:center;padding:12px;">El historial estará disponible en cuanto se redespliegue el servidor del chat.</div>`;
+        if (res.status === 404 || res.status === 405) {
+          if (note) note.textContent = "Modo local en vivo (este navegador). Para ver chats de otros celulares, falta redesplegar el servidor del chat.";
           return;
         }
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
-        chatsCache = Array.isArray(data.chats) ? data.chats : [];
+        chatsCache = mergeChats(localList, Array.isArray(data.chats) ? data.chats : []);
+        if (note) note.textContent = "Sincronizado en vivo · Charlas activas (últimos 10 min) e historial anónimo (máx. 80 hilos · 14 días).";
         renderCustomerChats();
       } catch (e) {
-        if (box) box.innerHTML = `<div style="font-size:12px;color:var(--muted);text-align:center;padding:12px;">No se pudo cargar el historial (${escChat(e.message || e)}).</div>`;
+        if (note) note.textContent = "Mostrando charlas en vivo de este navegador (sin conexión con el servidor remoto).";
       }
+      if (!chatsPollTimer) {
+        chatsPollTimer = setInterval(() => {
+          if (!$("tab-orders").classList.contains("hide")) loadCustomerChats();
+        }, 8000);
+      }
+    }
+    if (S.onChange) {
+      S.onChange(type => {
+        if (type === "customerChats") {
+          const localList = S.getCustomerChats ? S.getCustomerChats() : [];
+          chatsCache = mergeChats(localList, chatsCache);
+          renderCustomerChats();
+        }
+      });
     }
     if ($("chats-refresh")) $("chats-refresh").onclick = loadCustomerChats;
     if ($("chats-search")) $("chats-search").oninput = renderCustomerChats;

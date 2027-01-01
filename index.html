@@ -164,7 +164,7 @@
   <div class="toast" id="toast"></div>
 
   <script src="data/catalog.js?v=2"></script>
-  <script src="firebase-sync.js?v=3"></script>
+  <script src="firebase-sync.js?v=4"></script>
   <script>
   (function () {
     const S = window.BJ_SYNC;
@@ -712,11 +712,18 @@
         const reply = data.reply || "Aquí tienes lo que encontré:";
         chatHistory.push({ role: "bot", text: reply });
         addMsg("bot", reply, cards);
+        if (S.recordCustomerChat) {
+          S.recordCustomerChat(sessionStorage.getItem("bj_chat_sid") || "local", qRaw, reply, cards.map(c => c.name), data && data.missingItem);
+        }
       } catch (e) {
         typing.remove();
         console.warn("Chat AI fallback:", e);
         if ($("chat-sub")) $("chat-sub").textContent = "🟡 Asistente disponible";
         answerCustomer(qRaw);
+        if (S.recordCustomerChat) {
+          const lastBot = $("chat-log") ? $("chat-log").querySelector(".msg.bot:last-of-type") : null;
+          S.recordCustomerChat(sessionStorage.getItem("bj_chat_sid") || "local", qRaw, lastBot ? lastBot.textContent : "", [], null);
+        }
       }
     }
 

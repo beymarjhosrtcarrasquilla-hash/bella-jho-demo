@@ -24,6 +24,7 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
     fbCfg: "bj_v2_firebase_cfg",
     chatUrl: "bj_v2_chat_api_url",
     storeConfig: "bj_v2_store_config",
+    customerChats: "bj_v2_customer_chats",
     theme: "bj_theme"
   };
 
@@ -562,6 +563,51 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
     }
   }
 
+  // Bounded local customer chat log (cross-tab live sync + fallback before Cloud Run redeploy)
+  function shortClientTag(sid) {
+    const s = String(sid || "anon");
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+    return "Cliente #" + Math.abs(h).toString(36).toUpperCase().slice(0, 4).padStart(4, "0");
+  }
+  function getCustomerChats() {
+    const list = readJSON(KEYS.customerChats, []);
+    const cutoff = Date.now() - 7 * 24 * 3600 * 1000;
+    return (Array.isArray(list) ? list : [])
+      .filter(t => t && new Date(t.updatedAt || 0).getTime() >= cutoff)
+      .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+  }
+  function recordCustomerChat(sessionId, userMsg, botReply, productNames = [], missingItem = null) {
+    const id = shortClientTag(sessionId);
+    const now = new Date().toISOString();
+    const date = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const list = getCustomerChats();
+    let th = list.find(t => t.id === id);
+    if (!th) {
+      th = { id, date, createdAt: now, updatedAt: now, hasMissing: false, missingItems: [], messages: [] };
+      list.unshift(th);
+    }
+    th.date = date;
+    th.updatedAt = now;
+    const cu = String(userMsg || "").trim().slice(0, 400);
+    const cb = String(botReply || "").trim().slice(0, 600);
+    const cm = missingItem && String(missingItem).toLowerCase() !== "null" ? String(missingItem).trim().slice(0, 60) : null;
+    if (cu) th.messages.push({ role: "usr", text: cu, at: now });
+    if (cb) th.messages.push({ role: "bot", text: cb, at: now, products: (productNames || []).slice(0, 5), missingItem: cm });
+    if (cm) {
+      th.hasMissing = true;
+      if (!Array.isArray(th.missingItems)) th.missingItems = [];
+      if (!th.missingItems.includes(cm)) th.missingItems.push(cm);
+    }
+    if (th.messages.length > 20) th.messages = th.messages.slice(-20);
+    const trimmed = list
+      .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime())
+      .slice(0, 40);
+    writeJSON(KEYS.customerChats, trimmed);
+    broadcast("customerChats", trimmed);
+    return th;
+  }
+
   // Theme helper
   function getTheme() { return localStorage.getItem(KEYS.theme) || "light"; }
   function applyTheme(t) {
@@ -584,6 +630,7 @@ window.BJ_CHAT_API_URL = window.BJ_CHAT_API_URL || "https://bella-jho-chat-36418
     getOrders, createOrder, updateOrderStatus, updateOrderPayment,
     getSales, recordSale, updateSale, deleteSale,
     getStoreConfig, saveStoreConfig, pullStoreConfig, pushStoreConfig,
+    getCustomerChats, recordCustomerChat,
     getTheme, applyTheme
   };
 })();

@@ -232,9 +232,12 @@ function recordCustomerTurn(sessionId, userMsg, botReply, productNames = [], mis
 function listCustomerChats({ filter = "", q = "" } = {}) {
   pruneCustomerChats();
   const { date: today } = bogotaParts();
+  const activeCutoff = Date.now() - 10 * 60 * 1000;
   const qNorm = String(q || "").trim().toLowerCase();
   let list = Array.from(customerChats.values())
+    .map(t => ({ ...t, isActive: new Date(t.updatedAt).getTime() >= activeCutoff }))
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  if (filter === "active") list = list.filter(t => t.isActive);
   if (filter === "today") list = list.filter(t => t.date === today);
   if (filter === "missing") list = list.filter(t => t.hasMissing);
   if (qNorm) {
