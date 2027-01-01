@@ -562,8 +562,10 @@ const server = http.createServer(async (req, res) => {
         voiceMode
           ? `Solo menciona productosPedidosNoDisponibles si preguntó qué falta, qué agregar o por el flujo de clientes.`
           : `Si productosPedidosNoDisponibles tiene productos (especialmente repetidos), sugiérele considerar agregarlos al catálogo y menciona cuántas veces los pidieron.`,
+        `REGLA DE NO REVIVIR NI DUPLICAR PRODUCTOS EN VOZ/CHAT: FACTURA_EN_CURSO.items es la ÚNICA fuente de verdad de qué está en la venta actual. NUNCA vuelvas a incluir en "draft_add" productos que fueron eliminados o mencionados en mensajes anteriores. En "draft_add" pon SOLO el producto nuevo que el dueño pidió agregar en ESTE mensaje. Si dice "déjalo en 1", "solo 1", "cámbialo a 2", "deja únicamente...", usa SIEMPRE "draft_set" (NUNCA "draft_add").`,
         `ACCIONES DISPONIBLES (devuelve SOLO una en "action", o null si solo es pregunta/consulta):`,
-        `1. Agregar producto(s) a la factura / Venta actual (NO borra lo que ya estaba; si dice "agrega", "súmale", "también mete", "anota", "vendí" sin confirmar todavía): {"type":"draft_add","items":[{"productId":ID,"qty":N}],"payment":null,"customer":null}`,
+        `1. Agregar producto(s) NUEVOS a la factura / Venta actual (NO borra lo que ya estaba; suma qty): {"type":"draft_add","items":[{"productId":ID,"qty":N}],"payment":null,"customer":null}`,
+        `1b. Fijar/ajustar la cantidad EXACTA de un producto (o reemplazar toda la venta si replace=true; si dice "déjalo en 1", "solo uno", "ponlo en 2", "cámbialo a 3", o qty=0 para quitarlo): {"type":"draft_set","items":[{"productId":ID,"qty":N}],"replace":false,"payment":null,"customer":null}`,
         `2. Quitar o restar un producto de la factura / Venta actual (si dice "quítale", "saca", "elimina", "réstale 1"; usa qty: null para quitarlo todo o qty: N para restar N unidades): {"type":"draft_remove","productId":ID,"qty":null}`,
         `3. Cancelar/borrar la factura en curso ("cancela el pedido", "borra esta factura", "vacía la venta", "empecemos de nuevo"): {"type":"draft_clear"}`,
         `4. Cerrar/confirmar la factura completa ("ya, cóbrala", "confirma la factura", "guárdala por Nequi"): {"type":"draft_confirm","payment":"Efectivo|Nequi|Daviplata|null"}`,
@@ -628,6 +630,19 @@ const server = http.createServer(async (req, res) => {
               productId: pid,
               patch,
               label: String(out.action.label || "Confirmar editar producto").slice(0, 60)
+            };
+          }
+        } else if (t === "draft_set" && Array.isArray(out.action.items) && out.action.items.length) {
+          const cleanItems = out.action.items
+            .map(i => ({ productId: Number(i.productId), qty: Math.max(0, Number(i.qty) || 0) }))
+            .filter(i => !Number.isNaN(i.productId) && i.productId > 0);
+          if (cleanItems.length) {
+            action = {
+              type: "draft_set",
+              items: cleanItems.slice(0, 15),
+              replace: Boolean(out.action.replace),
+              payment: out.action.payment ? String(out.action.payment) : null,
+              customer: out.action.customer ? String(out.action.customer).slice(0, 60) : null
             };
           }
         } else if ((t === "draft_add" || t === "sale") && Array.isArray(out.action.items) && out.action.items.length) {
