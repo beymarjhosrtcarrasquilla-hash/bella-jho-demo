@@ -756,9 +756,10 @@
         return;
       }
       box.innerHTML = list.map((t, idx) => {
-        const firstUsr = (t.messages || []).find(m => m.role === "usr");
+        const usrMsgs = (t.messages || []).filter(m => m.role === "usr");
+        const lastUsr = usrMsgs[usrMsgs.length - 1];
         const lastMsg = (t.messages || [])[(t.messages || []).length - 1];
-        const preview = (t.isActive && lastMsg ? lastMsg.text : (firstUsr ? firstUsr.text : "Sin texto"));
+        const preview = lastUsr ? lastUsr.text : (lastMsg ? lastMsg.text : "Sin texto");
         const msgCount = (t.messages || []).length;
         const liveTag = t.isActive
           ? `<span class="badge b-ok" style="font-size:10px;padding:2px 6px;"><span class="dot-live"></span> En vivo</span>`
@@ -803,6 +804,11 @@
       const localList = S.getCustomerChats ? S.getCustomerChats() : [];
       chatsCache = mergeChats(localList, chatsCache);
       renderCustomerChats();
+      if (!chatsPollTimer) {
+        chatsPollTimer = setInterval(() => {
+          if (!$("tab-orders").classList.contains("hide")) loadCustomerChats();
+        }, 8000);
+      }
       const api = S.getChatApiUrl ? S.getChatApiUrl() : "";
       if (!api) {
         if (note) note.textContent = "Mostrando charlas en vivo de este navegador (últimos 10 min = activa).";
@@ -822,11 +828,6 @@
         renderCustomerChats();
       } catch (e) {
         if (note) note.textContent = "Mostrando charlas en vivo de este navegador (sin conexión con el servidor remoto).";
-      }
-      if (!chatsPollTimer) {
-        chatsPollTimer = setInterval(() => {
-          if (!$("tab-orders").classList.contains("hide")) loadCustomerChats();
-        }, 8000);
       }
     }
     if (S.onChange) {
